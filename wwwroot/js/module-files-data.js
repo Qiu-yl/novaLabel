@@ -1328,8 +1328,11 @@ export const filesDataModule = {
         const norm = editor.nativeFiles.normalizePath(cleanPath);
         const id = editor.nativeFiles.pathKey(cleanPath);
         const name = fileName || editor.nativeFiles.getFileName(cleanPath);
+        const existing = this.get().find((item) => editor.nativeFiles.normalizePath(item.path) === norm || item.id === id);
+        const widthMm = options.widthMm != null ? options.widthMm : (existing && existing.widthMm);
+        const heightMm = options.heightMm != null ? options.heightMm : (existing && existing.heightMm);
         let list = this.get().filter((item) => editor.nativeFiles.normalizePath(item.path) !== norm && item.id !== id);
-        list.unshift({ id: id, path: cleanPath, name: name, time: Date.now() });
+        list.unshift({ id: id, path: cleanPath, name: name, time: Date.now(), widthMm: widthMm, heightMm: heightMm });
         let evictedIds = [];
         if (list.length > 20) {
           evictedIds = list.slice(20).map((item) => item.id);
@@ -1445,6 +1448,41 @@ export const filesDataModule = {
           return URL.createObjectURL(blob);
         }
       } catch (e) { }
+      return null;
+    },
+    _formatSize: function (item) {
+      if (!item || typeof item.widthMm !== "number" || typeof item.heightMm !== "number") return "";
+      const fmt = (v) => String(Math.round(v * 10) / 10);
+      return `${fmt(item.widthMm)} × ${fmt(item.heightMm)} mm`;
+    },
+    // 旧的最近记录未保存尺寸，按需读取原文件补齐并写回 localStorage
+    resolveSize: async function (item) {
+      if (item && typeof item.widthMm === "number" && typeof item.heightMm === "number") return item;
+      if (!item || !item.path || !editor.nativeFiles.isAvailable()) return null;
+      try {
+        const res = await window.HostBridge.files.read({ path: item.path, encoding: "binary" });
+        if (!res || (!res.data && !res.content)) return null;
+        const bytes = res.data instanceof Uint8Array ? res.data : editor.nativeFiles.base64ToBytes(res.content);
+        let text;
+        if (bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b) {
+          text = await new Response(new Response(bytes).body.pipeThrough(new DecompressionStream("gzip"))).text();
+        } else {
+          text = new TextDecoder().decode(bytes);
+        }
+        const data = JSON.parse(text);
+        if (typeof data.widthMm === "number" && typeof data.heightMm === "number") {
+          item.widthMm = data.widthMm;
+          item.heightMm = data.heightMm;
+          const list = this.get();
+          const target = list.find((i) => i.id === item.id);
+          if (target) {
+            target.widthMm = data.widthMm;
+            target.heightMm = data.heightMm;
+            localStorage.setItem(this.STORAGE_KEY, JSON.stringify(list));
+          }
+          return item;
+        }
+      } catch (_) {}
       return null;
     },
     open: async function (id) {
@@ -1815,9 +1853,8 @@ export const filesDataModule = {
 
         const timeStr = dayjs(item.time).format("MM-DD HH:mm");
         const previewId = `preview-img-${item.id}`;
-        const safeName = this._escapeHtml(item.name);
-        const safeDir = this._escapeHtml(editor.nativeFiles.getDirName(item.path));
-        const safePath = this._escapeHtml(item.path);
+        const sizeId = `recent-size-${item.id}`;
+        const sizeLabel = this._escapeHtml(this._formatSize(item));
 
         if (viewMode === "list") {
           div.className =
@@ -1828,8 +1865,8 @@ export const filesDataModule = {
                    <i id="icon-${item.id}" class="ri-image-2-line text-slate-300 text-xl absolute"></i>
                </div>
                <div class="flex-1 min-w-0 flex flex-col gap-1">
-                   <span data-recent-name="1" class="text-sm font-semibold text-slate-700 truncate group-hover:text-blue-600 hover:underline transition-colors cursor-text self-start max-w-full" title="${safeName}（双击重命名）">${safeName}</span>
-                   <span class="text-[11px] text-slate-400 truncate" title="${safePath}">${safeDir || safePath}</span>
+                   <span id="${sizeId}" class="text-sm font-semibold text-slate-700 group-hover:text-blue-600 transition-colors">${sizeLabel}</span>
+                   <span class="text-[11px] text-slate-400">${timeStr}</span>
                </div>
                <div class="flex flex-col items-end justify-between self-stretch shrink-0 gap-1.5">
                    <div class="flex items-center gap-1.5">
@@ -1848,7 +1885,6 @@ export const filesDataModule = {
                            </button>
                        </div>
                    </div>
-                   <span class="text-[11px] text-slate-400 leading-none">${timeStr}</span>
                </div>
              `;
         } else {
@@ -1857,11 +1893,10 @@ export const filesDataModule = {
                <div class="flex-1 w-full bg-white flex items-center justify-center relative overflow-hidden">
                    <img id="${previewId}" src="" class="w-full h-full object-contain hidden" />
                    <i id="icon-${item.id}" class="ri-image-2-line text-slate-300 text-4xl absolute"></i>
+                   <span id="${sizeId}" class="absolute top-2.5 left-2.5 z-20 px-2 py-0.5 rounded-md bg-slate-900/70 text-white text-[11px] font-semibold tracking-wide shadow-sm">${sizeLabel}</span>
                </div>
                <div class="border-t border-slate-100 bg-white px-4 py-2.5 shrink-0 relative z-10">
-                   <div class="flex flex-col overflow-hidden w-full gap-0.5">
-                       <span data-recent-name="1" class="text-sm font-semibold text-slate-700 truncate group-hover:text-blue-600 hover:underline transition-colors cursor-text self-start max-w-full" title="${safeName}（双击重命名）">${safeName}</span>
-                       <span class="text-[11px] text-slate-400 truncate" title="${safePath}">${safeDir || safePath}</span>
+                   <div class="flex items-center justify-between gap-2">
                        <span class="text-[11px] text-slate-400">${timeStr}</span>
                    </div>
                    <div class="flex items-center gap-1.5 mt-2">
@@ -1883,27 +1918,6 @@ export const filesDataModule = {
                </div>
              `;
         }
-        const nameEl = div.querySelector('[data-recent-name="1"]');
-        if (nameEl) {
-          let nameClickTimer = null;
-          nameEl.addEventListener("click", (e) => {
-            e.stopPropagation();
-            if (nameClickTimer) clearTimeout(nameClickTimer);
-            nameClickTimer = setTimeout(() => {
-              nameClickTimer = null;
-              if (nameEl.dataset.renaming !== "1") this.open(item.id);
-            }, 220);
-          });
-          nameEl.addEventListener("dblclick", (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            if (nameClickTimer) {
-              clearTimeout(nameClickTimer);
-              nameClickTimer = null;
-            }
-            this._startInlineRename(item, nameEl);
-          });
-        }
         div.querySelector('[data-recent-action="open"]').addEventListener("click", (e) => {
           e.stopPropagation();
           this.open(item.id);
@@ -1922,6 +1936,13 @@ export const filesDataModule = {
           this.remove(item.id);
         });
         listContainer.appendChild(div);
+
+        if (!sizeLabel) {
+          this.resolveSize(item).then(() => {
+            const el = document.getElementById(sizeId);
+            if (el && el.isConnected) el.textContent = this._formatSize(item);
+          });
+        }
 
         this.getPreviewUrl(item.id).then((url) => {
           if (url) {
@@ -2045,7 +2066,9 @@ export const filesDataModule = {
       if (existingTab) {
         if (fileRevision) existingTab.fileRevision = fileRevision;
         if (filePath) {
-          editor.recentFiles.add(filePath, fileName || editor.nativeFiles.getFileName(filePath));
+          editor.recentFiles.add(filePath, fileName || editor.nativeFiles.getFileName(filePath), {
+            widthMm: existingTab.widthMm, heightMm: existingTab.heightMm,
+          });
         }
         editor.label.switchTab(existingTab.id);
         return true;
@@ -2085,7 +2108,9 @@ export const filesDataModule = {
         editor.label.switchTab(parsedData.id);
 
         if (filePath) {
-          const recentId = editor.recentFiles.add(filePath, fileName || editor.nativeFiles.getFileName(filePath));
+          const recentId = editor.recentFiles.add(filePath, fileName || editor.nativeFiles.getFileName(filePath), {
+            widthMm: parsedData.widthMm, heightMm: parsedData.heightMm,
+          });
           if (recentId) {
             setTimeout(() => {
               if (editor.label.activeId === parsedData.id) {
@@ -2132,7 +2157,9 @@ export const filesDataModule = {
         (t) => t.filePath && editor.nativeFiles.normalizePath(t.filePath) === normPath,
       );
       if (existingTab) {
-        editor.recentFiles.add(filePath, editor.nativeFiles.getFileName(filePath));
+        editor.recentFiles.add(filePath, editor.nativeFiles.getFileName(filePath), {
+          widthMm: existingTab.widthMm, heightMm: existingTab.heightMm,
+        });
         editor.label.switchTab(existingTab.id);
         return true;
       }
@@ -2254,7 +2281,11 @@ export const filesDataModule = {
           }
 
           if (savedPath) {
-            const recentId = editor.recentFiles.add(savedPath, savedName, { skipRender: true });
+            const recentId = editor.recentFiles.add(savedPath, savedName, {
+              skipRender: true,
+              widthMm: editor.state.widthMm,
+              heightMm: editor.state.heightMm,
+            });
             if (recentId) {
               try {
                 await editor.recentFiles.savePreview(recentId, thumbDataUrl);
