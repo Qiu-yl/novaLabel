@@ -1788,9 +1788,9 @@ export const filesDataModule = {
           div.className =
             "group relative bg-white border border-dashed border-slate-200 rounded-xl px-3.5 py-2.5 hover:border-blue-400 hover:shadow-md cursor-pointer transition-all flex items-center gap-3 min-w-0";
           div.innerHTML = `
-               <div class="w-14 h-11 rounded-lg bg-slate-50 border border-slate-100 flex items-center justify-center relative overflow-hidden shrink-0">
+               <div class="w-7 h-11 rounded-lg bg-slate-50 border border-slate-100 flex items-center justify-center relative overflow-hidden shrink-0">
                    <img id="${previewId}" src="" class="w-full h-full object-contain hidden" />
-                   <i id="draft-icon-${draft.id}" class="ri-draft-line text-slate-300 text-xl absolute"></i>
+                   <i id="draft-icon-${draft.id}" class="ri-draft-line text-slate-300 text-base absolute"></i>
                </div>
                <div class="flex-1 min-w-0 flex flex-col gap-1">
                    <div class="flex items-center gap-1.5 min-w-0">
@@ -1817,9 +1817,9 @@ export const filesDataModule = {
                <span class="absolute top-2.5 left-2.5 z-20 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100/95 text-slate-600 border border-slate-200 shadow-sm">
                    <i class="ri-draft-line text-xs"></i>继续上次编辑
                </span>
-               <div class="flex-1 w-full bg-white flex items-center justify-center relative overflow-hidden">
+               <div class="flex-1 w-1/2 mx-auto bg-white flex items-center justify-center relative overflow-hidden">
                    <img id="${previewId}" src="" class="w-full h-full object-contain hidden" />
-                   <i id="draft-icon-${draft.id}" class="ri-draft-line text-slate-300 text-4xl absolute"></i>
+                   <i id="draft-icon-${draft.id}" class="ri-draft-line text-slate-300 text-3xl absolute"></i>
                </div>
                <div class="h-[86px] border-t border-slate-100 bg-white px-4 py-2.5 flex items-center justify-between shrink-0 relative z-10">
                    <div class="flex flex-col overflow-hidden w-full pr-2 gap-0.5">
@@ -1881,9 +1881,9 @@ export const filesDataModule = {
           div.className =
             "group relative bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 hover:border-blue-400 hover:shadow-md cursor-pointer transition-all flex items-center gap-3 min-w-0";
           div.innerHTML = `
-               <div class="w-14 h-11 rounded-lg bg-slate-50 border border-slate-100 flex items-center justify-center relative overflow-hidden shrink-0">
+               <div class="w-7 h-11 rounded-lg bg-slate-50 border border-slate-100 flex items-center justify-center relative overflow-hidden shrink-0">
                    <img id="${previewId}" src="" class="w-full h-full object-contain hidden" />
-                   <i id="icon-${item.id}" class="ri-image-2-line text-slate-300 text-xl absolute"></i>
+                   <i id="icon-${item.id}" class="ri-image-2-line text-slate-300 text-base absolute"></i>
                </div>
                <div class="flex-1 min-w-0 flex flex-col gap-1">
                    <span id="${sizeId}" class="text-sm font-semibold text-slate-700 group-hover:text-blue-600 transition-colors${sizeLabel ? "" : " hidden"}">${sizeLabel}</span>
@@ -1911,10 +1911,10 @@ export const filesDataModule = {
         } else {
           div.className = "group relative bg-white border border-slate-200 rounded-xl overflow-hidden hover:border-blue-400 hover:shadow-lg cursor-pointer transition-all flex flex-col aspect-square";
           div.innerHTML = `
-               <div class="flex-1 w-full bg-white flex items-center justify-center relative overflow-hidden">
+               <span id="${sizeId}" class="absolute top-2.5 left-2.5 z-20 px-2 py-0.5 rounded-md bg-slate-900/70 text-white text-[11px] font-semibold tracking-wide shadow-sm${sizeLabel ? "" : " hidden"}">${sizeLabel}</span>
+               <div class="flex-1 w-1/2 mx-auto bg-white flex items-center justify-center relative overflow-hidden">
                    <img id="${previewId}" src="" class="w-full h-full object-contain hidden" />
-                   <i id="icon-${item.id}" class="ri-image-2-line text-slate-300 text-4xl absolute"></i>
-                   <span id="${sizeId}" class="absolute top-2.5 left-2.5 z-20 px-2 py-0.5 rounded-md bg-slate-900/70 text-white text-[11px] font-semibold tracking-wide shadow-sm${sizeLabel ? "" : " hidden"}">${sizeLabel}</span>
+                   <i id="icon-${item.id}" class="ri-image-2-line text-slate-300 text-3xl absolute"></i>
                </div>
                <div class="border-t border-slate-100 bg-white px-4 py-2.5 shrink-0 relative z-10">
                    <div class="flex items-center justify-between gap-2">
