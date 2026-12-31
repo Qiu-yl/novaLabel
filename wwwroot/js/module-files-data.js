@@ -1461,6 +1461,43 @@ export const filesDataModule = {
       const ok = await editor.actions.openFileByPath(item.path, { removeMissingRecentId: id });
       return !!ok;
     },
+    // 复制打开：读取原文件内容，以新的未关联副本标签打开，
+    // 后续保存只写自动历史归档，不修改原文件。
+    openCopy: async function (id) {
+      const item = this.get().find((i) => i.id === id);
+      if (!item || !item.path) {
+        toast.error("该历史记录缺少本地路径，已自动清理");
+        this.remove(id);
+        return false;
+      }
+      if (!editor.nativeFiles.isAvailable()) {
+        toast.warning("复制打开需要在桌面客户端中运行");
+        return false;
+      }
+      try {
+        const res = await window.HostBridge.files.read({ path: item.path, encoding: "binary" });
+        if (!res || res.cancelled || (!res.data && !res.content)) return false;
+        const bytes = res.data instanceof Uint8Array ? res.data : editor.nativeFiles.base64ToBytes(res.content);
+        const baseName = item.name || editor.nativeFiles.getFileName(item.path);
+        const stem = baseName.replace(/\.(lblt|json)$/i, "") || "未命名标签";
+        let copyName = `${stem}-副本`;
+        let n = 2;
+        while (editor.label.list.some((t) => t.name === copyName)) copyName = `${stem}-副本${n++}`;
+        const ok = await editor.actions._parseAndLoadBuffer(bytes, `${copyName}.lblt`, null);
+        if (ok) {
+          const tab = editor.label.list.find((t) => t.id === editor.label.activeId);
+          if (tab) {
+            tab.isDirty = true;
+            editor.label.renderTabsUI();
+          }
+          toast.success(`已复制打开：${copyName}（不会修改原文件）`);
+        }
+        return !!ok;
+      } catch (err) {
+        toast.error(`复制打开失败：${(err && err.message) || "无法读取本地文件"}`);
+        return false;
+      }
+    },
     print: async function (id) {
       const success = await this.open(id);
       if (success) {
@@ -1794,17 +1831,22 @@ export const filesDataModule = {
                    <span data-recent-name="1" class="text-sm font-semibold text-slate-700 truncate group-hover:text-blue-600 hover:underline transition-colors cursor-text self-start max-w-full" title="${safeName}（双击重命名）">${safeName}</span>
                    <span class="text-[11px] text-slate-400 truncate" title="${safePath}">${safeDir || safePath}</span>
                </div>
-               <div class="flex flex-col items-end justify-between self-stretch shrink-0 gap-1">
-                   <div class="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                       <button data-recent-action="open" class="w-6 h-6 rounded-md bg-white border border-slate-200 text-slate-400 hover:text-blue-500 hover:border-blue-200 flex items-center justify-center shadow-sm transition-colors cursor-pointer" title="编辑">
-                           <i class="ri-edit-line text-xs"></i>
+               <div class="flex flex-col items-end justify-between self-stretch shrink-0 gap-1.5">
+                   <div class="flex items-center gap-1.5">
+                       <button data-recent-action="open" class="px-2.5 py-1 rounded-md bg-blue-600 text-white text-[11px] font-medium hover:bg-blue-700 transition-colors cursor-pointer shadow-sm" title="在原文档上直接修改">
+                           打开
                        </button>
-                       <button data-recent-action="print" class="w-6 h-6 rounded-md bg-white border border-slate-200 text-slate-400 hover:text-emerald-500 hover:border-emerald-200 flex items-center justify-center shadow-sm transition-colors cursor-pointer" title="打印">
-                           <i class="ri-printer-line text-xs"></i>
+                       <button data-recent-action="copy-open" class="px-2.5 py-1 rounded-md bg-white border border-blue-200 text-blue-600 text-[11px] font-medium hover:bg-blue-50 transition-colors cursor-pointer" title="先复制一份再打开，不修改原文档">
+                           复制打开
                        </button>
-                       <button data-recent-action="remove" class="w-6 h-6 rounded-md bg-white border border-slate-200 text-slate-400 hover:text-red-500 hover:border-red-200 flex items-center justify-center shadow-sm transition-colors cursor-pointer" title="从列表移除">
-                           <i class="ri-delete-bin-line text-xs"></i>
-                       </button>
+                       <div class="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                           <button data-recent-action="print" class="w-6 h-6 rounded-md bg-white border border-slate-200 text-slate-400 hover:text-emerald-500 hover:border-emerald-200 flex items-center justify-center shadow-sm transition-colors cursor-pointer" title="打印">
+                               <i class="ri-printer-line text-xs"></i>
+                           </button>
+                           <button data-recent-action="remove" class="w-6 h-6 rounded-md bg-white border border-slate-200 text-slate-400 hover:text-red-500 hover:border-red-200 flex items-center justify-center shadow-sm transition-colors cursor-pointer" title="从列表移除">
+                               <i class="ri-delete-bin-line text-xs"></i>
+                           </button>
+                       </div>
                    </div>
                    <span class="text-[11px] text-slate-400 leading-none">${timeStr}</span>
                </div>
@@ -1816,17 +1858,22 @@ export const filesDataModule = {
                    <img id="${previewId}" src="" class="w-full h-full object-contain hidden" />
                    <i id="icon-${item.id}" class="ri-image-2-line text-slate-300 text-4xl absolute"></i>
                </div>
-               <div class="h-[86px] border-t border-slate-100 bg-white px-4 py-2.5 flex items-center justify-between shrink-0 relative z-10">
-                   <div class="flex flex-col overflow-hidden w-full pr-2 gap-0.5">
+               <div class="border-t border-slate-100 bg-white px-4 py-2.5 shrink-0 relative z-10">
+                   <div class="flex flex-col overflow-hidden w-full gap-0.5">
                        <span data-recent-name="1" class="text-sm font-semibold text-slate-700 truncate group-hover:text-blue-600 hover:underline transition-colors cursor-text self-start max-w-full" title="${safeName}（双击重命名）">${safeName}</span>
                        <span class="text-[11px] text-slate-400 truncate" title="${safePath}">${safeDir || safePath}</span>
                        <span class="text-[11px] text-slate-400">${timeStr}</span>
                    </div>
+                   <div class="flex items-center gap-1.5 mt-2">
+                       <button data-recent-action="open" class="px-2.5 py-1 rounded-md bg-blue-600 text-white text-[11px] font-medium hover:bg-blue-700 transition-colors cursor-pointer shadow-sm" title="在原文档上直接修改">
+                           打开
+                       </button>
+                       <button data-recent-action="copy-open" class="px-2.5 py-1 rounded-md bg-white border border-blue-200 text-blue-600 text-[11px] font-medium hover:bg-blue-50 transition-colors cursor-pointer" title="先复制一份再打开，不修改原文档">
+                           复制打开
+                       </button>
+                   </div>
                </div>
-               <div class="absolute bottom-2 right-2 flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-all z-20">
-                   <button data-recent-action="open" class="w-7 h-7 rounded-md bg-white border border-slate-200 text-slate-400 hover:text-blue-500 hover:border-blue-200 flex items-center justify-center shadow-sm transition-colors cursor-pointer" title="编辑">
-                       <i class="ri-edit-line text-xs"></i>
-                   </button>
+               <div class="absolute top-2 right-2 flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-all z-20">
                    <button data-recent-action="print" class="w-7 h-7 rounded-md bg-white border border-slate-200 text-slate-400 hover:text-emerald-500 hover:border-emerald-200 flex items-center justify-center shadow-sm transition-colors cursor-pointer" title="打印">
                        <i class="ri-printer-line text-xs"></i>
                    </button>
@@ -1860,6 +1907,11 @@ export const filesDataModule = {
         div.querySelector('[data-recent-action="open"]').addEventListener("click", (e) => {
           e.stopPropagation();
           this.open(item.id);
+        });
+        const copyBtn = div.querySelector('[data-recent-action="copy-open"]');
+        if (copyBtn) copyBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          this.openCopy(item.id);
         });
         div.querySelector('[data-recent-action="print"]').addEventListener("click", (e) => {
           e.stopPropagation();
