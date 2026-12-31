@@ -118,7 +118,60 @@
         </div>
       </div>
       <div id="recent-files-list" oncontextmenu="return false;"
-        class="flex-1 overflow-y-auto grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-5 pr-2 content-start pb-6">
+        class="flex-1 min-h-0 overflow-y-auto grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-5 pr-2 content-start pb-4">
+      </div>
+      <div class="shrink-0 pt-4 border-t border-slate-200/80">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-sm font-semibold text-slate-600 flex items-center gap-2"><i
+              class="ri-flashlight-line text-blue-500"></i>快速新建常规尺寸</h3>
+          <button type="button" onclick="editor.quickSizes.openManager()"
+            class="text-[11px] text-slate-400 hover:text-blue-600 flex items-center gap-1 cursor-pointer bg-transparent border-0"
+            title="增加、修改、删除常用尺寸">
+            <i class="ri-settings-3-line"></i>管理尺寸
+          </button>
+        </div>
+        <div id="quick-sizes-list" class="flex flex-wrap gap-2.5"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 快速尺寸管理弹窗 ===== -->
+  <div id="quick-sizes-modal"
+    onclick="if(event.target===this)editor.quickSizes.closeManager()"
+    class="fixed inset-0 z-[310] bg-slate-900/50 hidden items-center justify-center backdrop-blur-sm flex">
+    <div class="bg-white rounded-xl shadow-2xl w-[440px] max-w-[92vw] flex flex-col overflow-hidden border border-slate-200/80">
+      <div class="lt-modal-header">
+        <h2 class="lt-modal-title"><i class="ri-price-tag-3-line"></i>管理快速新建尺寸</h2>
+        <button type="button" onclick="editor.quickSizes.closeManager()" class="lt-modal-close" title="关闭">
+          <i class="ri-close-line"></i>
+        </button>
+      </div>
+      <div class="p-4 space-y-4">
+        <div id="quick-sizes-manage-list" class="space-y-2 max-h-[240px] overflow-y-auto"></div>
+        <div class="pt-3 border-t border-slate-100 space-y-2.5">
+          <div class="text-xs font-semibold text-slate-600" id="qs-form-title">添加尺寸</div>
+          <div class="grid grid-cols-3 gap-2">
+            <div class="col-span-3">
+              <label class="block text-[11px] text-slate-500 mb-1">名称（可留空，默认用尺寸）</label>
+              <input id="qs-name" type="text" placeholder="例如：吊牌 / 40×30"
+                class="w-full h-8 border border-slate-200 rounded-md px-2 text-xs outline-none focus:border-blue-500 bg-slate-50/70 focus:bg-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-500 mb-1">宽 (mm)</label>
+              <input id="qs-width" type="number" min="1" max="500" step="0.5" placeholder="40"
+                class="w-full h-8 border border-slate-200 rounded-md px-2 text-xs outline-none focus:border-blue-500 bg-slate-50/70 focus:bg-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-500 mb-1">高 (mm)</label>
+              <input id="qs-height" type="number" min="1" max="500" step="0.5" placeholder="30"
+                class="w-full h-8 border border-slate-200 rounded-md px-2 text-xs outline-none focus:border-blue-500 bg-slate-50/70 focus:bg-white" />
+            </div>
+            <div class="flex items-end">
+              <button type="button" id="qs-submit" onclick="editor.quickSizes.submitForm()"
+                class="w-full h-8 rounded-md bg-blue-600 text-white text-xs font-medium hover:bg-blue-700 cursor-pointer">添加</button>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -1175,8 +1228,26 @@
         onclick="editor.toggleToolbarFileMenu(event)">
         <i class="ri-menu-line"></i><span>文件</span>
       </button>
-      <button class="toolbar-btn shrink-0 ml-0.5" title="打印 (Ctrl+P)" onclick="editor.print.openModal()"><i
+      <button class="toolbar-btn shrink-0 ml-0.5" title="打印设置与预览 (Ctrl+P)" onclick="editor.print.openModal()"><i
           class="ri-printer-line"></i><span>打印</span></button>
+      <button id="toolbar-quick-print" class="toolbar-btn shrink-0 ml-0.5 !bg-blue-600 !text-white hover:!bg-blue-700 hover:!text-white"
+        title="按当前打印设置直接打印，跳过预览窗口" onclick="editor.print.quickPrint()"><i
+          class="ri-printer-line"></i><span>立即打印</span></button>
+      <div id="quick-print-bar"
+        class="inline-flex items-center gap-1.5 shrink-0 px-1.5 h-[30px] rounded-md bg-slate-50 border border-slate-200 text-[11px] text-slate-600 whitespace-nowrap">
+        <span class="text-slate-400">份数</span>
+        <input id="quick-copies" type="number" min="1" max="100000" value="1" title="打印份数（每条记录）"
+          oninput="editor.print.onQuickPrintChange('copies', this.value)"
+          class="!w-[44px] !h-[22px] !py-0 !px-1 text-center !text-[11px]" />
+        <span class="w-px h-3 bg-slate-200"></span>
+        <select id="quick-paper-preset" title="纸张尺寸"
+          onchange="editor.print.onQuickPrintChange('paper', this.value)"
+          class="!w-[104px] !h-[22px] !py-0 !px-1 !text-[11px]"></select>
+        <span class="w-px h-3 bg-slate-200"></span>
+        <select id="quick-printer" title="目标打印机"
+          onchange="editor.print.onQuickPrintChange('printer', this.value)"
+          class="!w-[132px] !h-[22px] !py-0 !px-1 !text-[11px]"></select>
+      </div>
       <div class="toolbar-file-collapsible flex items-center shrink-0">
         <div class="toolbar-sep"></div>
         <!-- 2. 撤销重做 -->
