@@ -1450,6 +1450,23 @@ export const filesDataModule = {
       } catch (e) { }
       return null;
     },
+    _timestampTag: function () {
+      const d = new Date();
+      const p = (n) => String(n).padStart(2, "0");
+      return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+    },
+    // 去掉反复追加的「-副本」后缀与旧时间戳，保证文件名长度恒定
+    _cleanNameBase: function (name) {
+      return String(name || "")
+        .replace(/\.(lblt|json)$/i, "")
+        .replace(/_\d{8}_\d{6}(?:_\d+)?$/, "")
+        .replace(/(?:[-_ ]?(?:副本|copy)\d*)+$/gi, "")
+        .replace(/[\\/:*?"<>|*]/g, "_")
+        .trim() || "标签";
+    },
+    _makeTimedName: function (name) {
+      return `${this._cleanNameBase(name)}_${this._timestampTag()}`;
+    },
     _formatSize: function (item) {
       if (!item || typeof item.widthMm !== "number" || typeof item.heightMm !== "number") return "";
       const fmt = (v) => String(Math.round(v * 10) / 10);
@@ -1538,10 +1555,10 @@ export const filesDataModule = {
         if (!res || res.cancelled || (!res.data && !res.content)) return false;
         const bytes = res.data instanceof Uint8Array ? res.data : editor.nativeFiles.base64ToBytes(res.content);
         const baseName = item.name || editor.nativeFiles.getFileName(item.path);
-        const stem = baseName.replace(/\.(lblt|json)$/i, "") || "未命名标签";
-        let copyName = `${stem}-副本`;
+        const stem = this._cleanNameBase(baseName);
+        let copyName = this._makeTimedName(baseName);
         let n = 2;
-        while (editor.label.list.some((t) => t.name === copyName)) copyName = `${stem}-副本${n++}`;
+        while (editor.label.list.some((t) => t.name === copyName)) copyName = `${stem}_${this._timestampTag()}_${n++}`;
         const ok = await editor.actions._parseAndLoadBuffer(bytes, `${copyName}.lblt`, null);
         if (ok) {
           const tab = editor.label.list.find((t) => t.id === editor.label.activeId);
@@ -2245,9 +2262,13 @@ export const filesDataModule = {
             && (!currentTab.filePath || !!currentTab._autoHistory || isInHistoryDir);
           let res = null;
           if (canAutoHistory) {
-            const historyFileName = isInHistoryDir ? String(currentTab.filePath).split(/[\\/]/).pop() : "";
-            const safeBase = String(currentTab.name || "未命名标签").replace(/[\\/:*?"<>|*]/g, "_").trim() || "未命名标签";
-            const safeName = historyFileName || (/\.lblt$/i.test(safeBase) ? safeBase : `${safeBase}.lblt`);
+            const rawHistoryFileName = isInHistoryDir ? String(currentTab.filePath).split(/[\\/]/).pop() : "";
+            // 已经堆出多个「副本」的旧归档文件，下一次保存时改名为时间格式，避免继续变长
+            const bloatHistoryName = /(?:(?:[-_ ]?副本|[-_ ]?copy)\d*){2,}/i.test(rawHistoryFileName);
+            const historyFileName = bloatHistoryName ? "" : rawHistoryFileName;
+            // 新建/复制打开的标签首次自动归档时用「时间」命名，避免「副本-副本」无限加长；
+            // 已在历史目录中的文件继续沿用原文件名静默覆写，不产生一堆重复归档。
+            const safeName = historyFileName || `${editor.recentFiles._makeTimedName(currentTab.name)}.lblt`;
             currentTab._autoHistory = true;
             res = await window.HostBridge.files.saveLocalHistory({
               suggestedName: safeName,
