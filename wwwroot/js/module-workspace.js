@@ -1545,13 +1545,14 @@ export const workspaceModule = {
       const clampedLeft = Math.max(8, Math.min(objLeft, wsRect.width - objW - 10));
       const clampedTop = Math.max(8, Math.min(objTop, wsRect.height - objH - 10));
 
-      const fontPx = Math.max(8, Math.round((obj.fontSize || 20) * (obj.scaleY || 1) * zoom));
+      const fontPx = Math.max(8, (obj.fontSize || 20) * (obj.scaleY || 1) * zoom);
       ta.dataset.baseWidth = String(objW);
       ta.dataset.baseHeight = String(objH);
       ta.style.left = `${Math.round(clampedLeft)}px`;
       ta.style.top = `${Math.round(clampedTop)}px`;
       ta.style.width = `${objW}px`;
       ta.style.height = `${objH}px`;
+      ta.style.padding = "0";
       ta.style.whiteSpace = isParagraph ? "pre-wrap" : "pre";
       ta.wrap = isParagraph ? "soft" : "off";
       ta.style.fontFamily = obj.fontFamily || "SimHei";
@@ -1581,6 +1582,43 @@ export const workspaceModule = {
         ta.dataset.baseWidth = String(objW);
         ta.style.width = `${objW}px`;
         ta.style.whiteSpace = "pre-wrap";
+      }
+
+      // 校准 DOM textarea 与 Fabric canvas 的字宽差异：
+      // 编辑时用 textarea 显示，提交后由 Fabric 按自己的逐字测量重新换行。
+      // 按两者对同一串文字的实测宽度比例缩放 textarea 宽度，避免换行点漂移/位置不一致。
+      if (isParagraph) {
+        try {
+          const plain = editStr.replace(/\r?\n/g, "");
+          const ctx = editor.canvas.contextContainer;
+          ctx.save();
+          ctx.font = `${obj.fontStyle || "normal"} ${obj.fontWeight || "normal"} ${obj.fontSize || 20}px ${obj.fontFamily || "SimHei"}`;
+          const chars = Array.from(plain);
+          let fabricW = 0;
+          for (let i = 0; i < chars.length; i++) fabricW += ctx.measureText(chars[i]).width;
+          fabricW += ((obj.charSpacing || 0) / 1000) * (obj.fontSize || 20) * Math.max(0, chars.length - 1);
+          ctx.restore();
+          const fabricScreenW = fabricW * zoom * Math.abs(obj.scaleX || 1);
+          if (plain && fabricScreenW > 1) {
+            const probe = document.createElement("span");
+            probe.style.cssText = `position:absolute;visibility:hidden;white-space:pre;pointer-events:none;`
+              + `font-family:${ta.style.fontFamily};font-size:${ta.style.fontSize};`
+              + `font-weight:${ta.style.fontWeight};font-style:${ta.style.fontStyle};`
+              + `letter-spacing:${ta.style.letterSpacing}`;
+            probe.textContent = plain;
+            document.body.appendChild(probe);
+            const domW = probe.getBoundingClientRect().width;
+            probe.remove();
+            if (domW > 1) {
+              const calib = Math.max(0.85, Math.min(1.2, domW / fabricScreenW));
+              const boxW = br.width * zoom;
+              objW = Math.max(24, Math.round(boxW * calib) + 2);
+              ta.dataset.baseWidth = String(objW);
+              ta.style.width = `${objW}px`;
+              ta.style.left = `${Math.round(Math.max(8, Math.min(clampedLeft, wsRect.width - objW - 10)))}px`;
+            }
+          }
+        } catch (_) {}
       }
 
       this._autoResize(ta);
