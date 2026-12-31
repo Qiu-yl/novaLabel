@@ -677,10 +677,14 @@ export function initFabricControls() {
       const rawW = getLocalBoxSpan(localPoint.x, transform.originX, transform.originX === "center");
       const rawH = getLocalBoxSpan(localPoint.y, transform.originY, transform.originY === "center");
       const minW = Math.max(target.minWidth || 20, target.dynamicMinWidth || 0);
-      const visW = Math.max(minW, (target.width || 0) * scaleX);
-      const visH = Math.max(MIN_TEXTBOX_HEIGHT, (target.height || 0) * scaleY);
-      const ratioX = Math.max(0.01, (rawW - strokePadX) / visW);
-      const ratioY = Math.max(0.01, (rawH - strokePadY) / visH);
+      const baseW = Math.max(minW, target.width || 0);
+      const baseH = Math.max(MIN_TEXTBOX_HEIGHT, target.height || 0);
+      const visW = Math.max(minW, baseW * scaleX);
+      const visH = Math.max(MIN_TEXTBOX_HEIGHT, baseH * scaleY);
+      // getLocalPoint returns unscaled local units; divide by base dimensions to get the
+      // visual ratio even when the object still carries a legacy scaleX/scaleY.
+      const ratioX = Math.max(0.01, (rawW - strokePadX) / baseW);
+      const ratioY = Math.max(0.01, (rawH - strokePadY) / baseH);
       // Follow the dominant axis so the scaled box always covers the pointer, uniformly.
       const factor = Math.max(ratioX, ratioY);
       const baseFont = Math.max(4, (target.fontSize || 14) * scaleY);
