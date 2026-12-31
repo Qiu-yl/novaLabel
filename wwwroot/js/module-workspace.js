@@ -1427,6 +1427,7 @@ export const workspaceModule = {
     _origHasBorders: true,
     _origText: "",
     _origSegments: null,
+    _origWidth: null,
     _isComposing: false,
 
     _ensureTextarea: function () {
@@ -1509,6 +1510,7 @@ export const workspaceModule = {
       this._origHasControls = obj.hasControls !== false;
       this._origHasBorders = obj.hasBorders !== false;
       this._origText = obj.text || "";
+      this._origWidth = typeof obj.width === "number" ? obj.width : null;
       this._origSegments = obj.smartConfig && Array.isArray(obj.smartConfig.segments)
         ? JSON.parse(JSON.stringify(obj.smartConfig.segments))
         : null;
@@ -1611,8 +1613,22 @@ export const workspaceModule = {
             probe.remove();
             if (domW > 1) {
               const calib = Math.max(0.85, Math.min(1.2, domW / fabricScreenW));
-              const boxW = br.width * zoom;
-              objW = Math.max(24, Math.round(boxW * calib) + 2);
+              if (this._origWidth) {
+                // 关键：把校准后的宽度同步给 Fabric 对象本身，
+                // 否则编辑时按 textarea 宽度换行、提交后 Fabric 又按旧 width 重排。
+                // 先除去上次已应用的比例再应用本次比例，保证反复编辑不会漂移。
+                const prevRatio = obj.__domFabricCalibRatio || 1;
+                const baseW = this._origWidth / prevRatio;
+                const calibratedW = Math.max(24, baseW * calib);
+                if (Math.abs(calibratedW - this._origWidth) > 0.5) {
+                  const anchorPt = obj.getPointByOrigin("left", "center");
+                  obj.set("width", calibratedW);
+                  obj.setPositionByOrigin(anchorPt, "left", "center");
+                  obj.setCoords();
+                }
+                obj.__domFabricCalibRatio = calib;
+              }
+              objW = Math.max(24, Math.round((obj.width || br.width / Math.abs(obj.scaleX || 1)) * zoom * Math.abs(obj.scaleX || 1)) + 2);
               ta.dataset.baseWidth = String(objW);
               ta.style.width = `${objW}px`;
               ta.style.left = `${Math.round(Math.max(8, Math.min(clampedLeft, wsRect.width - objW - 10)))}px`;
@@ -1640,6 +1656,15 @@ export const workspaceModule = {
 
       if (ta) ta.classList.add("hidden");
       if (!obj) return;
+
+      // 取消编辑时还原进入编辑前的文本框宽度
+      if (!commit && this._origWidth && obj.width !== this._origWidth) {
+        const anchorPt = obj.getPointByOrigin("left", "center");
+        obj.set("width", this._origWidth);
+        obj.setPositionByOrigin(anchorPt, "left", "center");
+        obj.setCoords();
+      }
+      this._origWidth = null;
 
       obj.set({
         opacity: this._origOpacity,
