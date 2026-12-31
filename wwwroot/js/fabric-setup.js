@@ -715,6 +715,103 @@ export function initFabricControls() {
     }),
   );
 
+  // Single-line text (fabric.Text / fabric.IText) has no wrapping box: its default Fabric
+  // controls scale scaleX/scaleY directly and distort glyphs. Replace them so:
+  //   - side handles never apply non-uniform scale (left/right adjust charSpacing only)
+  //   - corner handles uniformly scale fontSize via changeTextboxFontSize
+  function fitSingleLineSpacing(target, desiredVisW, nextFont) {
+    const baseFont = target.fontSize || 14;
+    const ratio = nextFont / baseFont;
+    const naturalW = (target.width || 0) * ratio;
+    const chars = Math.max(1, String(target.text || "").length - 1);
+    const delta = desiredVisW - naturalW;
+    const extra = (delta / chars / nextFont) * 1000;
+    return Math.max(-300, Math.min(1200, Math.round((target.charSpacing || 0) + extra)));
+  }
+
+  const changeSingleLineWidth = cu.wrapWithFireEvent(
+    "resizing",
+    cu.wrapWithFixedAnchor(function (eventData, transform, x, y) {
+      const target = transform.target;
+      if (target.isTableCellText) return false;
+      const localPoint = cu.getLocalPoint(transform, transform.originX, transform.originY, x, y);
+      const effSw = hasVisibleStroke(target) ? target.strokeWidth : 0;
+      const scaleX = Math.abs(target.scaleX || 1);
+      const scaleY = Math.abs(target.scaleY || 1);
+      const strokePadX = effSw / (target.strokeUniform ? scaleX : 1);
+      const rawW = getLocalBoxSpan(localPoint.x, transform.originX, transform.originX === "center");
+      const desiredVisW = Math.max(8, (rawW - strokePadX) * scaleX);
+      const nextFont = Math.max(4, Math.min(400, Math.round((target.fontSize || 14) * scaleY * 10) / 10));
+      const nextSpacing = fitSingleLineSpacing(target, desiredVisW, nextFont);
+      const oldFont = target.fontSize;
+      const oldSpacing = target.charSpacing || 0;
+      const scaleChanged = Math.abs(scaleX - 1) > 1e-4 || Math.abs(scaleY - 1) > 1e-4;
+      target.set({ scaleX: 1, scaleY: 1, fontSize: nextFont, charSpacing: nextSpacing });
+      target.setCoords();
+      return Math.abs(oldFont - target.fontSize) > 1e-4 || Math.abs(oldSpacing - (target.charSpacing || 0)) > 1e-4 || scaleChanged;
+    }),
+  );
+
+  const changeSingleLineHeight = cu.wrapWithFireEvent(
+    "resizing",
+    cu.wrapWithFixedAnchor(function (eventData, transform, x, y) {
+      const target = transform.target;
+      if (target.isTableCellText) return false;
+      const scaleX = Math.abs(target.scaleX || 1);
+      const scaleY = Math.abs(target.scaleY || 1);
+      const scaleChanged = Math.abs(scaleX - 1) > 1e-4 || Math.abs(scaleY - 1) > 1e-4;
+      if (!scaleChanged) return false;
+      // Bake any legacy non-uniform scale into fontSize/charSpacing without changing glyph proportions.
+      const nextFont = Math.max(4, Math.min(400, Math.round((target.fontSize || 14) * scaleY * 10) / 10));
+      const visW = (target.width || 0) * scaleX;
+      const nextSpacing = fitSingleLineSpacing(target, visW, nextFont);
+      target.set({ scaleX: 1, scaleY: 1, fontSize: nextFont, charSpacing: nextSpacing });
+      target.setCoords();
+      return true;
+    }),
+  );
+
+  function setupSingleLineControls() {
+    const controls = {
+      ml: new fabric.Control({
+        x: -0.5, y: 0, actionHandler: changeSingleLineWidth,
+        cursorStyleHandler: cu.scaleCursorStyleHandler, actionName: "resizing",
+      }),
+      mr: new fabric.Control({
+        x: 0.5, y: 0, actionHandler: changeSingleLineWidth,
+        cursorStyleHandler: cu.scaleCursorStyleHandler, actionName: "resizing",
+      }),
+      mt: new fabric.Control({
+        x: 0, y: -0.5, actionHandler: changeSingleLineHeight,
+        cursorStyleHandler: cu.scaleCursorStyleHandler, actionName: "resizing",
+      }),
+      mb: new fabric.Control({
+        x: 0, y: 0.5, actionHandler: changeSingleLineHeight,
+        cursorStyleHandler: cu.scaleCursorStyleHandler, actionName: "resizing",
+      }),
+      tl: new fabric.Control({
+        x: -0.5, y: -0.5, actionHandler: changeTextboxFontSize,
+        cursorStyleHandler: cu.scaleCursorStyleHandler, actionName: "resizing",
+      }),
+      tr: new fabric.Control({
+        x: 0.5, y: -0.5, actionHandler: changeTextboxFontSize,
+        cursorStyleHandler: cu.scaleCursorStyleHandler, actionName: "resizing",
+      }),
+      bl: new fabric.Control({
+        x: -0.5, y: 0.5, actionHandler: changeTextboxFontSize,
+        cursorStyleHandler: cu.scaleCursorStyleHandler, actionName: "resizing",
+      }),
+      br: new fabric.Control({
+        x: 0.5, y: 0.5, actionHandler: changeTextboxFontSize,
+        cursorStyleHandler: cu.scaleCursorStyleHandler, actionName: "resizing",
+      }),
+    };
+    applyCustomRotationControls(controls);
+    return controls;
+  }
+  fabric.Text.prototype.controls = setupSingleLineControls();
+  fabric.IText.prototype.controls = setupSingleLineControls();
+
   const tbControls = (fabric.Textbox.prototype.controls = {
     ml: new fabric.Control({
       x: -0.5,
