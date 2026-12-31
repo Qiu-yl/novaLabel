@@ -2136,33 +2136,47 @@ export const filesDataModule = {
         const compressedBytes = new Uint8Array(compressedBuffer);
 
         if (editor.nativeFiles.isAvailable()) {
-          const useSaveAs = !!forceSaveAs || !currentTab.filePath;
-          const doSave = async (asNew) => {
-            return await window.HostBridge.files.save({
-              path: asNew ? (currentTab.filePath || currentTab.draftSourcePath || "") : currentTab.filePath,
-              saveAs: asNew,
-              suggestedName: defaultFileName,
-              filter: editor.nativeFiles.LBLT_SAVE_FILTER,
+          const canAutoHistory = !forceSaveAs && typeof window.HostBridge.files.saveLocalHistory === "function"
+            && (!currentTab.filePath || !!currentTab._autoHistory);
+          let res = null;
+          if (canAutoHistory) {
+            const safeBase = String(currentTab.name || "未命名标签").replace(/[\\/:*?"<>|*]/g, "_").trim() || "未命名标签";
+            const safeName = /\.lblt$/i.test(safeBase) ? safeBase : `${safeBase}.lblt`;
+            currentTab._autoHistory = true;
+            res = await window.HostBridge.files.saveLocalHistory({
+              suggestedName: safeName,
               data: compressedBytes,
               encoding: "binary",
-              revision: asNew ? "" : (currentTab.fileRevision || ""),
             });
-          };
+          } else {
+            currentTab._autoHistory = false;
+            const useSaveAs = !!forceSaveAs || !currentTab.filePath;
+            const doSave = async (asNew) => {
+              return await window.HostBridge.files.save({
+                path: asNew ? (currentTab.filePath || currentTab.draftSourcePath || "") : currentTab.filePath,
+                saveAs: asNew,
+                suggestedName: defaultFileName,
+                filter: editor.nativeFiles.LBLT_SAVE_FILTER,
+                data: compressedBytes,
+                encoding: "binary",
+                revision: asNew ? "" : (currentTab.fileRevision || ""),
+              });
+            };
 
-          let res = null;
-          try {
-            res = await doSave(useSaveAs);
-          } catch (saveErr) {
-            const msg = (saveErr && saveErr.message) || "";
-            if (!useSaveAs && (msg.includes("外部修改") || msg.includes("另存为") || msg.includes("打开接口"))) {
-              const wantSaveAs = await window.HostBridge.dialogs.confirm(
-                `原文件已被外部修改、移动或删除。\n是否通过“另存为”保存到新的位置？`,
-                "保存冲突",
-              );
-              if (!wantSaveAs) return;
-              res = await doSave(true);
-            } else {
-              throw saveErr;
+            try {
+              res = await doSave(useSaveAs);
+            } catch (saveErr) {
+              const msg = (saveErr && saveErr.message) || "";
+              if (!useSaveAs && (msg.includes("外部修改") || msg.includes("另存为") || msg.includes("打开接口"))) {
+                const wantSaveAs = await window.HostBridge.dialogs.confirm(
+                  `原文件已被外部修改、移动或删除。\n是否通过“另存为”保存到新的位置？`,
+                  "保存冲突",
+                );
+                if (!wantSaveAs) return;
+                res = await doSave(true);
+              } else {
+                throw saveErr;
+              }
             }
           }
 
@@ -2194,7 +2208,9 @@ export const filesDataModule = {
           }
           editor.label.renderTabsUI();
           editor.recentFiles.render();
-          toast.success(`保存成功，已保存至：${savedName}`);
+          toast.success(currentTab._autoHistory
+            ? `已自动保存到「历史记录」：${savedName}`
+            : `保存成功，已保存至：${savedName}`);
         } else {
           const compressedBlob = new Blob([compressedBytes], { type: "application/octet-stream" });
           const url = URL.createObjectURL(compressedBlob);
