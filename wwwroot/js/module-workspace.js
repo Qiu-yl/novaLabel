@@ -1490,7 +1490,7 @@ export const workspaceModule = {
     _domVisualLines: function (text, cs, widthPx) {
       const mirror = document.createElement("div");
       mirror.style.cssText = "position:absolute;visibility:hidden;pointer-events:none;left:-99999px;top:0;"
-        + `width:${Math.round(widthPx)}px;box-sizing:border-box;white-space:pre-wrap;overflow-wrap:normal;word-break:normal;`
+        + `width:${Math.round(widthPx)}px;box-sizing:border-box;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-all;`
         + `font-family:${cs.fontFamily};font-size:${cs.fontSize};font-weight:${cs.fontWeight};font-style:${cs.fontStyle};`
         + `line-height:${cs.lineHeight};letter-spacing:${cs.letterSpacing};padding:0;border:0;`;
       const chars = Array.from(text);
@@ -1653,6 +1653,10 @@ export const workspaceModule = {
       ta.style.height = `${objH}px`;
       ta.style.padding = "0";
       ta.style.whiteSpace = isParagraph ? "pre-wrap" : "pre";
+      // Fabric 的 splitByGrapheme 按单字符换行；DOM 默认不拆英文/数字串，
+      // 不设 break-all 时整串 fffffdff 会被整体移到下一行，与提交后不一致。
+      ta.style.wordBreak = isParagraph ? "break-all" : "normal";
+      ta.style.overflowWrap = isParagraph ? "anywhere" : "normal";
       ta.wrap = isParagraph ? "soft" : "off";
       ta.style.fontFamily = obj.fontFamily || "SimHei";
       ta.style.fontSize = `${fontPx}px`;
