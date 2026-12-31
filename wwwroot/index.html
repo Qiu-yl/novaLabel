@@ -1615,6 +1615,27 @@
           <i class="ri-check-line"></i>完成
         </button>
       </div>
+      <!-- 选中文本时，文本框上方浮动快捷格式条：加粗 / 字号 / 对齐方式 -->
+      <div id="text-format-bar"
+        class="hidden absolute z-[125] flex items-center gap-1.5 bg-white/95 backdrop-blur border border-slate-200 rounded-lg px-1.5 py-1 shadow-[0_8px_24px_rgba(15,23,42,0.14)]"
+        onmousedown="if(event.target.tagName!=='INPUT'){event.preventDefault()}">
+        <div class="style-group flex items-center shadow-sm">
+          <button type="button" class="style-btn tfb-fmt-btn" id="tfb-bold" onclick="editor.textFormat.toggleBold()" title="加粗"><i class="ri-bold"></i></button>
+        </div>
+        <div class="flex items-center border border-slate-200 rounded-md bg-slate-50 px-1.5 py-0.5" title="字号">
+          <i class="ri-font-size text-slate-400 text-xs"></i>
+          <input type="number" id="tfb-font-size" min="4" max="400" step="1"
+            class="w-9 bg-transparent border-none text-xs pl-1 outline-none text-center text-slate-700"
+            title="字体大小" />
+        </div>
+        <div class="style-group flex items-center shadow-sm">
+          <button type="button" class="style-btn tfb-fmt-btn" id="tfb-align-left" onclick="editor.textFormat.setAlign('left')" title="左对齐"><i class="ri-align-left"></i></button>
+          <button type="button" class="style-btn tfb-fmt-btn" id="tfb-align-center" onclick="editor.textFormat.setAlign('center')" title="居中对齐"><i class="ri-align-center"></i></button>
+          <button type="button" class="style-btn tfb-fmt-btn" id="tfb-align-right" onclick="editor.textFormat.setAlign('right')" title="右对齐"><i class="ri-align-right"></i></button>
+          <button type="button" class="style-btn tfb-fmt-btn" id="tfb-align-justify" onclick="editor.textFormat.setAlign('justify-left')" title="两端对齐（段落末行左对齐）"><i class="ri-align-justify"></i></button>
+          <button type="button" class="style-btn tfb-fmt-btn" id="tfb-align-distribute" onclick="editor.textFormat.setAlign('justify')" title="分散对齐（每行都撑满）"><i class="ri-text-spacing"></i></button>
+        </div>
+      </div>
       <div id="table-token-popover"
         class="hidden bg-white border border-slate-200 rounded-lg p-1.5 shadow-[0_10px_28px_rgba(15,23,42,0.18)]"
         onmousedown="if(event.target.tagName!=='INPUT'){event.preventDefault()}"></div>
