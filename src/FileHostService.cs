@@ -260,6 +260,33 @@ namespace WebView2FastTemplate
                 busy=true;
                 try
                 {
+                    if(r.op==FileOperations.LocalHistorySave)
+                    {
+                        string histDir=Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"历史记录"));
+                        Directory.CreateDirectory(histDir);
+                        string rawName=(r.suggestedName??"未命名标签").Trim();
+                        char[] bad=Path.GetInvalidFileNameChars();
+                        for(int i=0;i<bad.Length;i++)rawName=rawName.Replace(bad[i],'_');
+                        rawName=rawName.Replace("*","_").Replace("/","_").Replace("\\","_").Replace(":","_").Replace("?","_").Replace("\"","_").Replace("<","_").Replace(">","_").Replace("|","_");
+                        if(string.IsNullOrWhiteSpace(rawName))rawName="未命名标签";
+                        if(!rawName.EndsWith(".lblt",StringComparison.OrdinalIgnoreCase))rawName+=".lblt";
+                        string target=Path.GetFullPath(Path.Combine(histDir,rawName));
+                        string prefix=histDir.EndsWith(Path.DirectorySeparatorChar.ToString())?histDir:histDir+Path.DirectorySeparatorChar;
+                        if(!target.StartsWith(prefix,StringComparison.OrdinalIgnoreCase))throw new UnauthorizedAccessException("非法历史文件名。");
+                        byte[] histBytes;
+                        if(!string.IsNullOrEmpty(r.uploadToken))
+                        {
+                            histBytes=TakeUploadBlob(r.uploadToken);
+                            if(histBytes==null)throw new IOException("上传缓存已过期，请重试保存。");
+                        }
+                        else histBytes=r.encoding=="base64"?Convert.FromBase64String(r.content??""):FileDocumentStore.Utf8.GetBytes(r.content??"");
+                        if(!string.IsNullOrEmpty(r.format))histBytes=FileDocumentStore.Encode(histBytes,r.format);
+                        FileDocumentStore.AtomicWrite(target,histBytes,"");
+                        writable.Add(target);
+                        var histFi=new FileInfo(target);
+                        Reply(r,new FileHostReply{path=target,name=histFi.Name,bytes=histFi.Length,revision=FileDocumentStore.Hash(histBytes),modifiedUtc=histFi.LastWriteTimeUtc.ToString("o")});
+                        return;
+                    }
                     if(r.op==FileOperations.Rename)
                     {
                         string oldPath=r.path;
