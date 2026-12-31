@@ -35,10 +35,14 @@ export const uiToolsModule = {
       editor.builder.refreshObjectAndRender(fabricObj);
     },
     addText: function () {
+      const lW = editor.utils.mmToPx(editor.state.widthMm || 90);
+      const defaultWidth = Math.max(80, Math.min(120, Math.round(lW * 0.8)));
       this.createSmartObject(
-        new fabric.Text("文本内容", {
+        new fabric.Textbox("文本内容", {
+          width: defaultWidth,
           fontSize: 24,
           fontFamily: "SimHei",
+          splitByGrapheme: true,
         }),
         {
           segments: [
@@ -1472,6 +1476,15 @@ export const uiToolsModule = {
         }
       }
       if (config.withText) {
+        if (obj.type === "text" || obj.type === "textbox" || obj.type === "i-text") {
+          let healed = false;
+          if (obj.opacity === 0) { obj.set("opacity", 1); healed = true; }
+          if (obj.visible === false) { obj.set("visible", true); healed = true; }
+          if (!obj.fill || obj.fill === "transparent" || /^rgba\([^)]*,\s*0(?:\.0+)?\)$/i.test(String(obj.fill))) {
+            obj.set("fill", "#000000"); healed = true;
+          }
+          if (healed) { obj.dirty = true; this.canvas.requestRenderAll(); }
+        }
         const $ = editor.ui.$;
         const ae = document.activeElement;
         $("prop-font-family").value = obj.fontFamily;
