@@ -281,7 +281,8 @@ namespace WebView2FastTemplate
                         }
                         else histBytes=r.encoding=="base64"?Convert.FromBase64String(r.content??""):FileDocumentStore.Utf8.GetBytes(r.content??"");
                         if(!string.IsNullOrEmpty(r.format))histBytes=FileDocumentStore.Encode(histBytes,r.format);
-                        FileDocumentStore.AtomicWrite(target,histBytes,"");
+                        // 历史记录为同名自动归档，允许直接覆盖，不做 revision 校验
+                        FileDocumentStore.AtomicWrite(target,histBytes,"",false);
                         writable.Add(target);
                         var histFi=new FileInfo(target);
                         Reply(r,new FileHostReply{path=target,name=histFi.Name,bytes=histFi.Length,revision=FileDocumentStore.Hash(histBytes),modifiedUtc=histFi.LastWriteTimeUtc.ToString("o")});
