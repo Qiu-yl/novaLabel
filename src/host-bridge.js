@@ -419,8 +419,32 @@
       });
     });
   }
+  function saveLocalHistory(options) {
+    var opts = Object.assign({}, options || {});
+    var bin = isBinaryPayload(opts.data) ? opts.data : (isBinaryPayload(opts.content) ? opts.content : null);
+    if (bin) {
+      delete opts.data;
+      delete opts.content;
+      return fetch("/__host_file/upload", {
+        method: "POST",
+        body: bin,
+        cache: "no-store"
+      }).then(function(resp) {
+        return resp.json().then(function(j) {
+          if (!resp.ok || !j || !j.ok || !j.uploadToken) {
+            throw new Error((j && j.error) || ("上传文件流失败 (" + resp.status + ")"));
+          }
+          opts.encoding = "binary";
+          opts.uploadToken = j.uploadToken;
+          return fileCall("localHistorySave", opts);
+        });
+      });
+    }
+    return fileCall("localHistorySave", opts);
+  }
   api.files = {
     version:2,
+    saveLocalHistory:saveLocalHistory,
     ready:function(){return fileCall("ready");},
     open:function(options){return resolveBinaryRead(fileCall("open",options));},
     read:function(options){return resolveBinaryRead(fileCall("read",options));},
