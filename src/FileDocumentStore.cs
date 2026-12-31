@@ -88,17 +88,17 @@ namespace WebView2FastTemplate
             }
         }
         internal static string Revision(string path) { return File.Exists(path) ? Hash(Read(path)) : ""; }
-        internal static void AtomicWrite(string path, byte[] bytes, string expectedRevision)
+        internal static void AtomicWrite(string path, byte[] bytes, string expectedRevision, bool enforceRevision = true)
         {
             if (bytes == null || bytes.Length > MaxBytes + 65536) throw new IOException("文件超过写入限制。");
             path = Path.GetFullPath(path);
-            if (Revision(path) != (expectedRevision ?? "")) throw new IOException("文件已被外部修改、移动或删除。未覆盖原文件，请重新打开或另存为。");
+            if (enforceRevision && Revision(path) != (expectedRevision ?? "")) throw new IOException("文件已被外部修改、移动或删除。未覆盖原文件，请重新打开或另存为。");
             string temp = Path.Combine(Path.GetDirectoryName(path), ".wv-save-" + Guid.NewGuid().ToString("N") + ".tmp");
             try
             {
                 using (var file = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None, 65536, FileOptions.WriteThrough))
                 { file.Write(bytes, 0, bytes.Length); file.Flush(true); }
-                if (Revision(path) != (expectedRevision ?? "")) throw new IOException("保存期间原文件已改变，请另存为。");
+                if (enforceRevision && Revision(path) != (expectedRevision ?? "")) throw new IOException("保存期间原文件已改变，请另存为。");
                 if (File.Exists(path)) File.Replace(temp, path, null);
                 else File.Move(temp, path);
             }
