@@ -690,8 +690,8 @@ export function initFabricControls() {
       const baseFont = Math.max(4, (target.fontSize || 14) * scaleY);
       const nextFont = Math.max(4, Math.min(400, Math.round(baseFont * factor * 10) / 10));
       const actualFactor = nextFont / baseFont;
-      const nextW = Math.max(minW, Math.round((visW * actualFactor - strokePadX) * 10) / 10);
-      const nextH = Math.max(MIN_TEXTBOX_HEIGHT, Math.round((visH * actualFactor - strokePadY) * 10) / 10);
+      const nextW = Math.max(minW, Math.round((visW * actualFactor - strokePadX * scaleX) * 10) / 10);
+      const nextH = Math.max(MIN_TEXTBOX_HEIGHT, Math.round((visH * actualFactor - strokePadY * scaleY) * 10) / 10);
       const oldW = target.width;
       const oldH = target.height;
       const oldFont = target.fontSize;
