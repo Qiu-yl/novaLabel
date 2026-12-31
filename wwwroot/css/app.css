@@ -377,6 +377,18 @@ body {
   font-weight: 600;
 }
 
+#text-format-bar .tfb-fmt-btn {
+  flex: none;
+  min-width: 28px;
+  padding: 4px 6px;
+}
+
+#text-format-bar #tfb-font-size::-webkit-inner-spin-button,
+#text-format-bar #tfb-font-size::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
 .field-drag-item {
   display: flex;
   align-items: center;
