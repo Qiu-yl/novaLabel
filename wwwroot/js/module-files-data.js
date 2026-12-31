@@ -2136,12 +2136,15 @@ export const filesDataModule = {
         const compressedBytes = new Uint8Array(compressedBuffer);
 
         if (editor.nativeFiles.isAvailable()) {
+          // 从「历史记录」目录打开的文件也走静默覆写，避免同名自动归档导致 revision 变化后弹出“保存冲突”
+          const isInHistoryDir = !!currentTab.filePath && /[\\/]历史记录[\\/][^\\/]+$/i.test(currentTab.filePath);
           const canAutoHistory = !forceSaveAs && typeof window.HostBridge.files.saveLocalHistory === "function"
-            && (!currentTab.filePath || !!currentTab._autoHistory);
+            && (!currentTab.filePath || !!currentTab._autoHistory || isInHistoryDir);
           let res = null;
           if (canAutoHistory) {
+            const historyFileName = isInHistoryDir ? String(currentTab.filePath).split(/[\\/]/).pop() : "";
             const safeBase = String(currentTab.name || "未命名标签").replace(/[\\/:*?"<>|*]/g, "_").trim() || "未命名标签";
-            const safeName = /\.lblt$/i.test(safeBase) ? safeBase : `${safeBase}.lblt`;
+            const safeName = historyFileName || (/\.lblt$/i.test(safeBase) ? safeBase : `${safeBase}.lblt`);
             currentTab._autoHistory = true;
             res = await window.HostBridge.files.saveLocalHistory({
               suggestedName: safeName,
