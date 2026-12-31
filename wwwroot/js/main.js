@@ -13,6 +13,7 @@ import { shapesModule } from "./module-shapes.js";
 import { helpModalUi } from "./module-help.js";
 import { snapModule } from "./module-snap.js";
 import { smartPasteModule } from "./module-smart-paste.js";
+import { quickSizesModule } from "./module-quick-sizes.js";
 
 initFabricControls();
 
@@ -28,7 +29,8 @@ Object.assign(
   imageSourceModule,
   shapesModule,
   snapModule,
-  smartPasteModule
+  smartPasteModule,
+  { quickSizes: quickSizesModule }
 );
 
 Object.assign(editor.ui, helpModalUi);
@@ -42,9 +44,23 @@ function bootstrap() {
   editor.init();
   editor.snapUi.init();
   editor.smartPaste.init();
+  editor.quickSizes.init();
   editor.window.initStateListener();
   editor.nativeFiles.init();
   editor.initHostUpdateListener();
+  // 自动历史保存：每 60 秒把当前有未保存修改的标签静默归档到程序目录的「历史记录」文件夹
+  setInterval(() => {
+    try {
+      if (!editor.nativeFiles.isAvailable() || typeof window.HostBridge.files.saveLocalHistory !== "function") return;
+      const cur = editor.label.activeId;
+      if (!cur || cur === "home") return;
+      const tab = editor.label.list.find((t) => t.id === cur);
+      if (tab && tab.isDirty && editor.actions.saveFile) {
+        editor.label.syncActiveTab();
+        editor.actions.saveFile(false).catch(() => {});
+      }
+    } catch (_) {}
+  }, 60000);
 }
 
 if (document.readyState === "complete") {
