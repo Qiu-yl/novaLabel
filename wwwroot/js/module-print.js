@@ -1010,6 +1010,7 @@ export const printModule = {
       if (editor.page && editor.page.refreshTopPaperPresets) {
         editor.page.refreshTopPaperPresets(this.getActivePrinterName(), false);
       }
+      this.refreshQuickPrintInfo();
     },
 
     initStatusPrinterUI: function () {
@@ -1030,6 +1031,116 @@ export const printModule = {
       }
       this._syncSilentPrintUI();
       this.loadPrinters(false);
+      this.refreshQuickPrintInfo();
+      if (!this._quickPrintInfoBound) {
+        this._quickPrintInfoBound = true;
+        document.addEventListener("input", (e) => {
+          if (["print-copies", "print-offset-x", "print-offset-y", "print-columns", "print-col-gap"].includes(e.target && e.target.id)) {
+            this.refreshQuickPrintInfo();
+          }
+        });
+        document.addEventListener("change", (e) => {
+          if (e.target && e.target.id === "print-printer-select") this.refreshQuickPrintInfo();
+        });
+      }
+    },
+
+    refreshQuickPrintInfo: function () {
+      const copiesEl = document.getElementById("quick-copies");
+      const paperSel = document.getElementById("quick-paper-preset");
+      const printerSel = document.getElementById("quick-printer");
+      if (!copiesEl || !paperSel || !printerSel) return;
+
+      const canonicalCopies = document.getElementById("print-copies")?.value;
+      const copies = Math.max(1, parseInt(canonicalCopies, 10) || editor.state.printCopies || 1);
+      if (document.activeElement !== copiesEl) copiesEl.value = copies;
+
+      const canonicalPaper = document.getElementById("print-paper-preset-select");
+      if (canonicalPaper) {
+        const vals = Array.from(canonicalPaper.options).map((o) => o.value);
+        const curVals = Array.from(paperSel.options).map((o) => o.value);
+        if (vals.join("\u0001") !== curVals.join("\u0001")) {
+          paperSel.innerHTML = "";
+          Array.from(canonicalPaper.options).forEach((o) => {
+            const opt = document.createElement("option");
+            opt.value = o.value;
+            let label = o.textContent.trim();
+            if (!o.value) {
+              const m = label.match(/(\d+(?:\.\d+)?\s*×\s*\d+(?:\.\d+)?\s*mm)/i);
+              label = m ? m[1] : "跟随标签尺寸";
+            }
+            opt.textContent = label;
+            opt.title = o.textContent.trim();
+            paperSel.appendChild(opt);
+          });
+        }
+        const customQuick = paperSel.querySelector('option[value=""]');
+        const customCanonical = canonicalPaper.querySelector('option[value=""]');
+        if (customQuick && customCanonical) {
+          const m = customCanonical.textContent.trim().match(/(\d+(?:\.\d+)?\s*×\s*\d+(?:\.\d+)?\s*mm)/i);
+          const shortLabel = m ? m[1] : "跟随标签尺寸";
+          if (customQuick.textContent !== shortLabel) customQuick.textContent = shortLabel;
+          customQuick.title = customCanonical.textContent.trim();
+        }
+        paperSel.value = canonicalPaper.value || "";
+      }
+
+      const canonicalPrinter = document.getElementById("print-printer-select");
+      if (canonicalPrinter) {
+        const vals = Array.from(canonicalPrinter.options).map((o) => o.value);
+        const curVals = Array.from(printerSel.options).map((o) => o.value);
+        if (vals.join("\u0001") !== curVals.join("\u0001")) {
+          printerSel.innerHTML = "";
+          Array.from(canonicalPrinter.options).forEach((o) => {
+            const opt = document.createElement("option");
+            opt.value = o.value;
+            opt.textContent = o.textContent.trim();
+            opt.title = o.textContent.trim();
+            printerSel.appendChild(opt);
+          });
+        }
+        printerSel.value = canonicalPrinter.value || "";
+      }
+    },
+
+    onQuickPrintChange: function (kind, value) {
+      if (kind === "copies") {
+        const v = Math.min(100000, Math.max(1, parseInt(value, 10) || 1));
+        editor.state.printCopies = v;
+        const el = document.getElementById("print-copies");
+        if (el) el.value = v;
+        this.refreshQuickPrintInfo();
+      } else if (kind === "paper") {
+        const el = document.getElementById("print-paper-preset-select");
+        if (el) {
+          el.value = value || "";
+          this.onPaperPresetChange(true);
+        }
+        this.refreshQuickPrintInfo();
+      } else if (kind === "printer") {
+        const el = document.getElementById("print-printer-select");
+        if (el) {
+          el.value = value || "";
+          this.onPrinterChange(true);
+        }
+        this.refreshQuickPrintInfo();
+      }
+    },
+
+    quickPrint: async function () {
+      if (editor.table && editor.table.isEditing) editor.table.exitEditMode();
+      const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+      setVal("print-copies", Math.max(1, editor.state.printCopies || 1));
+      setVal("print-offset-x", editor.state.printOffsetX || 0);
+      setVal("print-offset-y", editor.state.printOffsetY || 0);
+      setVal("print-columns", Math.max(1, editor.state.printColumns || 1));
+      setVal("print-col-gap", editor.state.printColumnGap != null ? editor.state.printColumnGap : 2);
+      setVal("print-range-input", editor.state.printRange || "");
+      const modeRadio = document.querySelector(`input[name=print-mode][value="${editor.state.printMode || "all"}"]`);
+      if (modeRadio) modeRadio.checked = true;
+      await this.loadPrinters(false);
+      this.refreshQuickPrintInfo();
+      await this.executePrint();
     },
 
     isSilentPrintEnabled: function () {
@@ -1244,6 +1355,7 @@ export const printModule = {
       if (editor.state.printerSettings) {
         editor.state.printerSettings.paperPreset = wanted;
       }
+      this.refreshQuickPrintInfo();
     },
 
     loadPrinters: async function (forceRefresh = false) {
@@ -1305,6 +1417,7 @@ export const printModule = {
           toast.success(`已刷新，检测到 ${this._printers.length} 台打印机`);
         }
         this._applyActiveTabPrinterToUI();
+        this.refreshQuickPrintInfo();
       };
 
       const task = runLoad();
@@ -1376,12 +1489,13 @@ export const printModule = {
               ? `自定义（多列自动尺寸 ${wText} × ${hText} mm）`
               : `自定义（跟随标签尺寸 ${wText} × ${hText} mm）`;
         }
-        return;
+      } else {
+        const sheetSize = this._getSheetPageSizeMm();
+        const cw = Number(sheetSize.widthMm.toFixed(1));
+        const ch = Number(sheetSize.heightMm.toFixed(1));
+        customOpt.textContent = `自定义纸张 (${cw} × ${ch} mm)`;
       }
-      const sheetSize = this._getSheetPageSizeMm();
-      const cw = Number(sheetSize.widthMm.toFixed(1));
-      const ch = Number(sheetSize.heightMm.toFixed(1));
-      customOpt.textContent = `自定义纸张 (${cw} × ${ch} mm)`;
+      this.refreshQuickPrintInfo();
     },
 
     _isAutoPaperSize: function () {
@@ -2017,6 +2131,7 @@ export const printModule = {
         editor.state.tempPrintVars = {};
         editor.builder.refreshAllText();
       }
+      this.refreshQuickPrintInfo();
     },
     switchPreviewTab: function (tab, skipRefresh = false) {
       const isSingle = tab === "single";
@@ -2503,6 +2618,7 @@ export const printModule = {
       }
 
       ui.$("print-modal").classList.toggle("hidden");
+      this.refreshQuickPrintInfo();
       if (editor.printVars) editor.printVars.onModalOpen();
 
       this.rows = this.getRows();
