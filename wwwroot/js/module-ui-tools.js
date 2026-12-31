@@ -1074,6 +1074,22 @@ export const uiToolsModule = {
       });
     },
     showCloseConfirm: async function (tabId, tabName) {
+      // 自动历史保存：有未保存修改时静默落盘到程序目录的「历史记录」文件夹，不再弹保存位置对话框
+      if (editor.nativeFiles && editor.nativeFiles.isAvailable()
+        && typeof window.HostBridge.files.saveLocalHistory === "function") {
+        try {
+          editor.label.syncActiveTab();
+          await editor.actions.saveFile(false);
+          const tab = editor.label.list.find((t) => t.id === tabId);
+          if (!tab || !tab.isDirty) {
+            editor.label._forceCloseTab(tabId);
+            return;
+          }
+        } catch (err) {
+          console.error("自动历史保存失败", err);
+          if (typeof toast !== "undefined" && toast.error) toast.error("自动保存失败，请手动保存");
+        }
+      }
       const choice = await this.openCloseConfirmModal(tabName);
       if (choice === "discard") {
         const tab = editor.label.list.find((t) => t.id === tabId);
