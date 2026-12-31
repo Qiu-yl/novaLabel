@@ -1669,7 +1669,9 @@ export const workspaceModule = {
         ta.style.textAlignLast = al === "justify" ? "justify" : al.indexOf("justify-") === 0 ? al.slice(8) : "auto";
         ta.style.textJustify = "inter-character";
       }
-      ta.style.lineHeight = String(obj.lineHeight || 1.2);
+      // Fabric 行距 = fontSize * lineHeight * _fontSizeMult(1.13)，
+      // DOM 的 line-height 不含该 1.13 系数；不乘上它，多行累积后末行会逐行错位。
+      ta.style.lineHeight = String((obj.lineHeight || 1.2) * (obj._fontSizeMult || 1.13));
       ta.style.letterSpacing = `${((obj.charSpacing || 0) / 1000) * fontPx}px`;
 
       ta.value = editStr;
