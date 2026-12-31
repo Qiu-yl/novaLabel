@@ -1427,7 +1427,6 @@ export const workspaceModule = {
     _origHasBorders: true,
     _origText: "",
     _origSegments: null,
-    _origWidth: null,
     _isComposing: false,
 
     _ensureTextarea: function () {
@@ -1448,9 +1447,19 @@ export const workspaceModule = {
       ta.addEventListener("compositionend", () => {
         this._isComposing = false;
         this._autoResize(ta);
+        this._syncWrapToFabric(this.editingObj, ta);
+        this._autoResize(ta);
       });
       ta.addEventListener("input", () => {
         this._autoResize(ta);
+        if (this._wrapRaf) return;
+        this._wrapRaf = requestAnimationFrame(() => {
+          this._wrapRaf = 0;
+          if (this.isEditing && this.editingObj && this.editingObj.type === "textbox") {
+            this._syncWrapToFabric(this.editingObj, ta);
+            this._autoResize(ta);
+          }
+        });
       });
       ta.addEventListener("keydown", (e) => {
         if (this._isComposing) return;
@@ -1475,6 +1484,95 @@ export const workspaceModule = {
 
       ws.appendChild(ta);
       return ta;
+    },
+
+    // 用镜像 DOM 测量指定宽度下的视觉换行（逐字符 span 按 top 分组）
+    _domVisualLines: function (text, cs, widthPx) {
+      const mirror = document.createElement("div");
+      mirror.style.cssText = "position:absolute;visibility:hidden;pointer-events:none;left:-99999px;top:0;"
+        + `width:${Math.round(widthPx)}px;box-sizing:border-box;white-space:pre-wrap;overflow-wrap:normal;word-break:normal;`
+        + `font-family:${cs.fontFamily};font-size:${cs.fontSize};font-weight:${cs.fontWeight};font-style:${cs.fontStyle};`
+        + `line-height:${cs.lineHeight};letter-spacing:${cs.letterSpacing};padding:0;border:0;`;
+      const chars = Array.from(text);
+      const spans = [];
+      for (let i = 0; i < chars.length; i++) {
+        const sp = document.createElement("span");
+        sp.textContent = chars[i];
+        mirror.appendChild(sp);
+        spans.push(sp);
+      }
+      document.body.appendChild(mirror);
+      const lines = [];
+      let cur = "", prevTop = null;
+      for (let i = 0; i < spans.length; i++) {
+        const top = Math.round(spans[i].getBoundingClientRect().top);
+        if (prevTop !== null && top !== prevTop) {
+          lines.push(cur);
+          cur = "";
+        }
+        cur += spans[i].textContent;
+        prevTop = top;
+      }
+      if (cur) lines.push(cur);
+      mirror.remove();
+      return lines;
+    },
+
+    // 用与 obj 同属性的临时 Fabric Textbox 得到提交后真实换行结果
+    _fabricVisualLines: function (obj, text) {
+      const probe = new fabric.Textbox(text, {
+        fontFamily: obj.fontFamily || "SimHei",
+        fontSize: obj.fontSize || 20,
+        fontWeight: obj.fontWeight || "normal",
+        fontStyle: obj.fontStyle || "normal",
+        charSpacing: obj.charSpacing || 0,
+        lineHeight: obj.lineHeight || 1.2,
+        splitByGrapheme: !!obj.splitByGrapheme,
+        textAlign: obj.textAlign || "left",
+        padding: obj.padding || 0,
+        width: obj.width || 100,
+      });
+      return (probe._textLines || []).map((l) => Array.isArray(l) ? l.join("") : String(l || ""));
+    },
+
+    // 二分搜索编辑框宽度，使 textarea 的换行与 Fabric 提交后的换行完全一致。
+    // 只调整编辑框显示宽度，不改动 obj.width，避免文本框尺寸被意外改写。
+    _syncWrapToFabric: function (obj, ta) {
+      if (!obj || !ta || obj.type !== "textbox") return;
+      try {
+        const text = ta.value;
+        if (!text) return;
+        const fabLines = this._fabricVisualLines(obj, text);
+        if (!fabLines.length) return;
+        const cs = window.getComputedStyle(ta);
+        const zoom = editor.canvas.getZoom() || 1;
+        const baseW = Math.max(20, (obj.width || 100) * zoom);
+        let lo = Math.max(20, baseW * 0.55);
+        let hi = Math.max(lo + 20, baseW * 1.8);
+        let best = null;
+        for (let iter = 0; iter < 14; iter++) {
+          const mid = (lo + hi) / 2;
+          const domLines = this._domVisualLines(text, cs, mid);
+          if (domLines.join("") !== text) {
+            lo = mid;
+            continue;
+          }
+          if (domLines.length === fabLines.length && domLines.every((l, i) => l === fabLines[i])) {
+            best = mid;
+            break;
+          }
+          const domNeedsWider = domLines.length > fabLines.length
+            || (domLines.length === fabLines.length && domLines[0].length < fabLines[0].length);
+          if (domNeedsWider) lo = mid;
+          else hi = mid;
+        }
+        const finalW = best !== null ? best : baseW;
+        const extra = parseFloat(cs.borderLeftWidth || 0) + parseFloat(cs.borderRightWidth || 0)
+          + parseFloat(cs.paddingLeft || 0) + parseFloat(cs.paddingRight || 0);
+        const outerW = Math.max(24, Math.round(finalW + extra));
+        ta.dataset.baseWidth = String(outerW);
+        ta.style.width = `${outerW}px`;
+      } catch (_) {}
     },
 
     _autoResize: function (ta) {
@@ -1510,7 +1608,6 @@ export const workspaceModule = {
       this._origHasControls = obj.hasControls !== false;
       this._origHasBorders = obj.hasBorders !== false;
       this._origText = obj.text || "";
-      this._origWidth = typeof obj.width === "number" ? obj.width : null;
       this._origSegments = obj.smartConfig && Array.isArray(obj.smartConfig.segments)
         ? JSON.parse(JSON.stringify(obj.smartConfig.segments))
         : null;
@@ -1586,57 +1683,8 @@ export const workspaceModule = {
         ta.style.whiteSpace = "pre-wrap";
       }
 
-      // 校准 DOM textarea 与 Fabric canvas 的字宽差异：
-      // 编辑时用 textarea 显示，提交后由 Fabric 按自己的逐字测量重新换行。
-      // 按两者对同一串文字的实测宽度比例缩放 textarea 宽度，避免换行点漂移/位置不一致。
-      if (isParagraph) {
-        try {
-          const plain = editStr.replace(/\r?\n/g, "");
-          const ctx = editor.canvas.contextContainer;
-          ctx.save();
-          ctx.font = `${obj.fontStyle || "normal"} ${obj.fontWeight || "normal"} ${obj.fontSize || 20}px ${obj.fontFamily || "SimHei"}`;
-          const chars = Array.from(plain);
-          let fabricW = 0;
-          for (let i = 0; i < chars.length; i++) fabricW += ctx.measureText(chars[i]).width;
-          fabricW += ((obj.charSpacing || 0) / 1000) * (obj.fontSize || 20) * Math.max(0, chars.length - 1);
-          ctx.restore();
-          const fabricScreenW = fabricW * zoom * Math.abs(obj.scaleX || 1);
-          if (plain && fabricScreenW > 1) {
-            const probe = document.createElement("span");
-            probe.style.cssText = `position:absolute;visibility:hidden;white-space:pre;pointer-events:none;`
-              + `font-family:${ta.style.fontFamily};font-size:${ta.style.fontSize};`
-              + `font-weight:${ta.style.fontWeight};font-style:${ta.style.fontStyle};`
-              + `letter-spacing:${ta.style.letterSpacing}`;
-            probe.textContent = plain;
-            document.body.appendChild(probe);
-            const domW = probe.getBoundingClientRect().width;
-            probe.remove();
-            if (domW > 1) {
-              const calib = Math.max(0.85, Math.min(1.2, domW / fabricScreenW));
-              if (this._origWidth) {
-                // 关键：把校准后的宽度同步给 Fabric 对象本身，
-                // 否则编辑时按 textarea 宽度换行、提交后 Fabric 又按旧 width 重排。
-                // 先除去上次已应用的比例再应用本次比例，保证反复编辑不会漂移。
-                const prevRatio = obj.__domFabricCalibRatio || 1;
-                const baseW = this._origWidth / prevRatio;
-                const calibratedW = Math.max(24, baseW * calib);
-                if (Math.abs(calibratedW - this._origWidth) > 0.5) {
-                  const anchorPt = obj.getPointByOrigin("left", "center");
-                  obj.set("width", calibratedW);
-                  obj.setPositionByOrigin(anchorPt, "left", "center");
-                  obj.setCoords();
-                }
-                obj.__domFabricCalibRatio = calib;
-              }
-              objW = Math.max(24, Math.round((obj.width || br.width / Math.abs(obj.scaleX || 1)) * zoom * Math.abs(obj.scaleX || 1)) + 2);
-              ta.dataset.baseWidth = String(objW);
-              ta.style.width = `${objW}px`;
-              ta.style.left = `${Math.round(Math.max(8, Math.min(clampedLeft, wsRect.width - objW - 10)))}px`;
-            }
-          }
-        } catch (_) {}
-      }
-
+      // 以 Fabric 提交后的真实换行为准，反推编辑框宽度，确保所见即所得
+      if (isParagraph) this._syncWrapToFabric(obj, ta);
       this._autoResize(ta);
 
       requestAnimationFrame(() => {
@@ -1656,15 +1704,6 @@ export const workspaceModule = {
 
       if (ta) ta.classList.add("hidden");
       if (!obj) return;
-
-      // 取消编辑时还原进入编辑前的文本框宽度
-      if (!commit && this._origWidth && obj.width !== this._origWidth) {
-        const anchorPt = obj.getPointByOrigin("left", "center");
-        obj.set("width", this._origWidth);
-        obj.setPositionByOrigin(anchorPt, "left", "center");
-        obj.setCoords();
-      }
-      this._origWidth = null;
 
       obj.set({
         opacity: this._origOpacity,
