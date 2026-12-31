@@ -73,6 +73,7 @@ namespace WebView2FastTemplate
         internal const string Open = "open";
         internal const string Read = "read";
         internal const string Save = "save";
+        internal const string LocalHistorySave = "localHistorySave";
         internal const string Rename = "rename";
         internal const string CloseGuard = "closeGuard";
         internal const string CloseAck = "closeAck";
