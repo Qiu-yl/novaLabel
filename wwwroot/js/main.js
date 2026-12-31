@@ -14,6 +14,7 @@ import { helpModalUi } from "./module-help.js";
 import { snapModule } from "./module-snap.js";
 import { smartPasteModule } from "./module-smart-paste.js";
 import { quickSizesModule } from "./module-quick-sizes.js";
+import { textFormatModule } from "./module-text-format.js";
 
 initFabricControls();
 
@@ -30,7 +31,7 @@ Object.assign(
   shapesModule,
   snapModule,
   smartPasteModule,
-  { quickSizes: quickSizesModule }
+  { quickSizes: quickSizesModule, textFormat: textFormatModule }
 );
 
 Object.assign(editor.ui, helpModalUi);
@@ -45,6 +46,7 @@ function bootstrap() {
   editor.snapUi.init();
   editor.smartPaste.init();
   editor.quickSizes.init();
+  editor.textFormat.init();
   editor.window.initStateListener();
   editor.nativeFiles.init();
   editor.initHostUpdateListener();
