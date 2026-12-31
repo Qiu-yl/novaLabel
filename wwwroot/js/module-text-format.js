@@ -71,14 +71,17 @@ function position() {
   const canvasRect = upper.getBoundingClientRect();
   const zoom = c.getZoom() || 1;
   const vpt = c.viewportTransform || [1, 0, 0, 1, 0, 0];
-  const baseLeft = canvasRect.left - wsRect.left + vpt[4];
-  const baseTop = canvasRect.top - wsRect.top + vpt[5];
+  // IMPORTANT: Fabric 5.3 getBoundingRect() with no args returns lineCoords,
+  // which already include viewportTransform (zoom + pan). Passing (true, true)
+  // returns pure canvas-space aCoords so we can apply the viewport transform once.
   const bound =
     typeof obj.getBoundingRect === "function"
-      ? obj.getBoundingRect()
+      ? obj.getBoundingRect(true, true)
       : { left: obj.left || 0, top: obj.top || 0, width: obj.width || 0, height: obj.height || 0 };
-  const objLeft = baseLeft + bound.left * zoom;
-  const objTop = baseTop + bound.top * zoom;
+  const originOffsetX = canvasRect.left - wsRect.left;
+  const originOffsetY = canvasRect.top - wsRect.top;
+  const objLeft = originOffsetX + vpt[4] + bound.left * zoom;
+  const objTop = originOffsetY + vpt[5] + bound.top * zoom;
   const objW = bound.width * zoom;
   const objH = bound.height * zoom;
   const barW = cachedW || bar.offsetWidth || 220;
@@ -94,12 +97,10 @@ function position() {
 
 function show() {
   if (!bar) return;
-  if (bar.classList.contains("hidden")) {
-    bar.classList.remove("hidden");
-    cachedW = bar.offsetWidth;
-    cachedH = bar.offsetHeight;
-  }
+  bar.classList.remove("hidden");
   syncState();
+  cachedW = bar.offsetWidth;
+  cachedH = bar.offsetHeight;
   position();
 }
 
