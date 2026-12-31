@@ -1116,6 +1116,28 @@ export const workspaceModule = {
       this.switchTab(newTab.id);
     },
 
+    createQuickSize: function (widthMm, heightMm, name) {
+      if (this.list.length >= this.maxLimit) {
+        return toast.warning(`数量限制，最多只能同时打开 ${this.maxLimit} 个标签`);
+      }
+      const w = Math.max(1, parseFloat(widthMm) || 40);
+      const h = Math.max(1, parseFloat(heightMm) || 30);
+      const nameEl = document.getElementById("new-label-name");
+      const wEl = document.getElementById("new-label-width");
+      const hEl = document.getElementById("new-label-height");
+      const colsEl = document.getElementById("new-label-cols");
+      const gapEl = document.getElementById("new-label-col-gap");
+
+      if (this.populateNewModalPrinters) this.populateNewModalPrinters();
+      if (this.switchNewLabelType) this.switchNewLabelType("roll");
+      if (nameEl) nameEl.value = name || `${w}×${h}`;
+      if (wEl) wEl.value = w;
+      if (hEl) hEl.value = h;
+      if (colsEl) colsEl.value = 1;
+      if (gapEl) gapEl.value = 0;
+      this.createNewFromModal();
+    },
+
     switchTab: function (targetId) {
       const prevTab = this.activeId && this.activeId !== "home" ? this.list.find((t) => t.id === this.activeId) : null;
       if (targetId === "home") {
