@@ -1763,8 +1763,8 @@ export const filesDataModule = {
 
       listContainer.className =
         viewMode === "list"
-          ? "flex-1 overflow-y-auto grid grid-cols-1 xl:grid-cols-2 gap-3 pr-2 content-start pb-6"
-          : "flex-1 overflow-y-auto grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-5 pr-2 content-start pb-6";
+          ? "flex-1 overflow-y-auto grid grid-cols-2 xl:grid-cols-4 gap-3 pr-2 content-start pb-6"
+          : "flex-1 overflow-y-auto grid grid-cols-2 md:grid-cols-4 xl:grid-cols-6 2xl:grid-cols-8 gap-5 pr-2 content-start pb-6";
       listContainer.innerHTML = "";
 
       if (draftList.length === 0 && list.length === 0) {
@@ -1786,53 +1786,48 @@ export const filesDataModule = {
 
         if (viewMode === "list") {
           div.className =
-            "group relative bg-white border border-dashed border-slate-200 rounded-xl px-3.5 py-2.5 hover:border-blue-400 hover:shadow-md cursor-pointer transition-all flex items-center gap-3 min-w-0";
+            "group relative bg-white border border-dashed border-slate-200 rounded-xl p-2.5 hover:border-blue-400 hover:shadow-md cursor-pointer transition-all flex items-center gap-2 min-w-0";
           div.innerHTML = `
-               <div class="w-7 h-11 rounded-lg bg-slate-50 border border-slate-100 flex items-center justify-center relative overflow-hidden shrink-0">
+               <div class="w-12 h-11 rounded-lg bg-slate-50 border border-slate-100 flex items-center justify-center relative overflow-hidden shrink-0">
                    <img id="${previewId}" src="" class="w-full h-full object-contain hidden" />
-                   <i id="draft-icon-${draft.id}" class="ri-draft-line text-slate-300 text-base absolute"></i>
+                   <i id="draft-icon-${draft.id}" class="ri-draft-line text-slate-300 text-lg absolute"></i>
                </div>
-               <div class="flex-1 min-w-0 flex flex-col gap-1">
-                   <div class="flex items-center gap-1.5 min-w-0">
-                       <span class="px-1.5 py-0.5 text-[10px] font-medium rounded bg-slate-100 text-slate-600 shrink-0 leading-none">继续上次编辑</span>
-                       <span class="text-sm font-semibold text-slate-700 truncate group-hover:text-blue-600 transition-colors">${safeName}</span>
-                   </div>
-                   <span class="text-[11px] text-slate-400 truncate">${sizeStr}</span>
+               <div class="flex-1 min-w-0 flex flex-col gap-0.5 pr-10">
+                   <span class="px-1.5 py-0.5 text-[10px] font-medium rounded bg-slate-100 text-slate-600 shrink-0 leading-none self-start">继续上次编辑</span>
+                   <span class="text-xs font-semibold text-slate-700 truncate group-hover:text-blue-600 transition-colors">${safeName}</span>
+                   <span class="text-[10px] text-slate-400 truncate">${sizeStr} · ${timeStr}</span>
                </div>
-               <div class="flex flex-col items-end justify-between self-stretch shrink-0 gap-1">
-                   <div class="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                       <button data-draft-action="open" class="w-6 h-6 rounded-md bg-white border border-slate-200 text-slate-400 hover:text-blue-500 hover:border-blue-200 flex items-center justify-center shadow-sm transition-colors cursor-pointer" title="恢复编辑">
-                           <i class="ri-edit-line text-xs"></i>
-                       </button>
-                       <button data-draft-action="delete" class="w-6 h-6 rounded-md bg-white border border-slate-200 text-slate-400 hover:text-red-500 hover:border-red-200 flex items-center justify-center shadow-sm transition-colors cursor-pointer" title="删除草稿">
-                           <i class="ri-delete-bin-line text-xs"></i>
-                       </button>
-                   </div>
-                   <span class="text-[11px] text-slate-400 leading-none">${timeStr}</span>
+               <div class="absolute top-2 right-2 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity z-20">
+                   <button data-draft-action="open" class="w-6 h-6 rounded-md bg-white border border-slate-200 text-slate-400 hover:text-blue-500 hover:border-blue-200 flex items-center justify-center shadow-sm transition-colors cursor-pointer" title="恢复编辑">
+                       <i class="ri-edit-line text-xs"></i>
+                   </button>
+                   <button data-draft-action="delete" class="w-6 h-6 rounded-md bg-white border border-slate-200 text-slate-400 hover:text-red-500 hover:border-red-200 flex items-center justify-center shadow-sm transition-colors cursor-pointer" title="删除草稿">
+                       <i class="ri-delete-bin-line text-xs"></i>
+                   </button>
                </div>
              `;
         } else {
-          div.className = "group relative bg-white border border-dashed border-slate-200 rounded-xl overflow-hidden hover:border-blue-400 hover:shadow-lg cursor-pointer transition-all flex flex-col aspect-square";
+          div.className = "group relative bg-white border border-dashed border-slate-200 rounded-xl overflow-hidden hover:border-blue-400 hover:shadow-lg cursor-pointer transition-all flex flex-col h-[210px]";
           div.innerHTML = `
-               <span class="absolute top-2.5 left-2.5 z-20 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100/95 text-slate-600 border border-slate-200 shadow-sm">
-                   <i class="ri-draft-line text-xs"></i>继续上次编辑
+               <span class="absolute top-2 left-2 z-20 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-slate-100/95 text-slate-600 border border-slate-200 shadow-sm">
+                   <i class="ri-draft-line text-[10px]"></i>继续上次编辑
                </span>
-               <div class="flex-1 w-1/2 mx-auto bg-white flex items-center justify-center relative overflow-hidden">
+               <div class="flex-1 w-full bg-white flex items-center justify-center relative overflow-hidden">
                    <img id="${previewId}" src="" class="w-full h-full object-contain hidden" />
                    <i id="draft-icon-${draft.id}" class="ri-draft-line text-slate-300 text-3xl absolute"></i>
                </div>
-               <div class="h-[86px] border-t border-slate-100 bg-white px-4 py-2.5 flex items-center justify-between shrink-0 relative z-10">
-                   <div class="flex flex-col overflow-hidden w-full pr-2 gap-0.5">
-                       <span class="text-sm font-semibold text-slate-700 truncate group-hover:text-blue-600 transition-colors">${safeName}</span>
-                       <span class="text-[11px] text-slate-400 truncate">${sizeStr}</span>
-                       <span class="text-[11px] text-slate-400">${timeStr}</span>
+               <div class="h-[86px] border-t border-slate-100 bg-white px-2 py-2 flex items-center justify-between shrink-0 relative z-10">
+                   <div class="flex flex-col overflow-hidden w-full gap-0.5">
+                       <span class="text-xs font-semibold text-slate-700 truncate group-hover:text-blue-600 transition-colors">${safeName}</span>
+                       <span class="text-[10px] text-slate-400 truncate">${sizeStr}</span>
+                       <span class="text-[10px] text-slate-400">${timeStr}</span>
                    </div>
                </div>
-               <div class="absolute bottom-2 right-2 flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-all z-20">
-                   <button data-draft-action="open" class="w-7 h-7 rounded-md bg-white border border-slate-200 text-slate-400 hover:text-blue-500 hover:border-blue-200 flex items-center justify-center shadow-sm transition-colors cursor-pointer" title="恢复编辑">
+               <div class="absolute bottom-2 right-2 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-all z-20">
+                   <button data-draft-action="open" class="w-6 h-6 rounded-md bg-white border border-slate-200 text-slate-400 hover:text-blue-500 hover:border-blue-200 flex items-center justify-center shadow-sm transition-colors cursor-pointer" title="恢复编辑">
                        <i class="ri-edit-line text-xs"></i>
                    </button>
-                   <button data-draft-action="delete" class="w-7 h-7 rounded-md bg-white border border-slate-200 text-slate-400 hover:text-red-500 hover:border-red-200 flex items-center justify-center shadow-sm transition-colors cursor-pointer" title="删除草稿">
+                   <button data-draft-action="delete" class="w-6 h-6 rounded-md bg-white border border-slate-200 text-slate-400 hover:text-red-500 hover:border-red-200 flex items-center justify-center shadow-sm transition-colors cursor-pointer" title="删除草稿">
                        <i class="ri-delete-bin-line text-xs"></i>
                    </button>
                </div>
@@ -1879,63 +1874,63 @@ export const filesDataModule = {
 
         if (viewMode === "list") {
           div.className =
-            "group relative bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 hover:border-blue-400 hover:shadow-md cursor-pointer transition-all flex items-center gap-3 min-w-0";
+            "group relative bg-white border border-slate-200 rounded-xl p-2.5 hover:border-blue-400 hover:shadow-md cursor-pointer transition-all flex flex-col gap-2 min-w-0";
           div.innerHTML = `
-               <div class="w-7 h-11 rounded-lg bg-slate-50 border border-slate-100 flex items-center justify-center relative overflow-hidden shrink-0">
-                   <img id="${previewId}" src="" class="w-full h-full object-contain hidden" />
-                   <i id="icon-${item.id}" class="ri-image-2-line text-slate-300 text-base absolute"></i>
-               </div>
-               <div class="flex-1 min-w-0 flex flex-col gap-1">
-                   <span id="${sizeId}" class="text-sm font-semibold text-slate-700 group-hover:text-blue-600 transition-colors${sizeLabel ? "" : " hidden"}">${sizeLabel}</span>
-                   <span class="text-[11px] text-slate-400">${timeStr}</span>
-               </div>
-               <div class="flex flex-col items-end justify-between self-stretch shrink-0 gap-1.5">
-                   <div class="flex items-center gap-1.5">
-                       <button data-recent-action="open" class="px-2.5 py-1 rounded-md bg-blue-600 text-white text-[11px] font-medium hover:bg-blue-700 transition-colors cursor-pointer shadow-sm" title="在原文档上直接修改">
-                           打开
-                       </button>
-                       <button data-recent-action="copy-open" class="px-2.5 py-1 rounded-md bg-white border border-blue-200 text-blue-600 text-[11px] font-medium hover:bg-blue-50 transition-colors cursor-pointer" title="先复制一份再打开，不修改原文档">
-                           复制打开
-                       </button>
-                       <div class="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                           <button data-recent-action="print" class="w-6 h-6 rounded-md bg-white border border-slate-200 text-slate-400 hover:text-emerald-500 hover:border-emerald-200 flex items-center justify-center shadow-sm transition-colors cursor-pointer" title="打印">
-                               <i class="ri-printer-line text-xs"></i>
-                           </button>
-                           <button data-recent-action="remove" class="w-6 h-6 rounded-md bg-white border border-slate-200 text-slate-400 hover:text-red-500 hover:border-red-200 flex items-center justify-center shadow-sm transition-colors cursor-pointer" title="从列表移除">
-                               <i class="ri-delete-bin-line text-xs"></i>
-                           </button>
-                       </div>
+               <div class="flex items-center gap-2 min-w-0">
+                   <div class="w-14 h-11 rounded-lg bg-slate-50 border border-slate-100 flex items-center justify-center relative overflow-hidden shrink-0">
+                       <img id="${previewId}" src="" class="w-full h-full object-contain hidden" />
+                       <i id="icon-${item.id}" class="ri-image-2-line text-slate-300 text-xl absolute"></i>
                    </div>
+                   <div class="flex-1 min-w-0 flex flex-col gap-1 pr-10">
+                       <span id="${sizeId}" class="text-xs font-semibold text-slate-700 group-hover:text-blue-600 transition-colors truncate${sizeLabel ? "" : " hidden"}">${sizeLabel}</span>
+                       <span class="text-[10px] text-slate-400">${timeStr}</span>
+                   </div>
+               </div>
+               <div class="flex items-center gap-1.5 shrink-0">
+                   <button data-recent-action="open" class="flex-1 px-2 py-1 rounded-md bg-blue-600 text-white text-[11px] font-medium hover:bg-blue-700 transition-colors cursor-pointer shadow-sm whitespace-nowrap" title="在原文档上直接修改">
+                       打开
+                   </button>
+                   <button data-recent-action="copy-open" class="flex-1 px-2 py-1 rounded-md bg-white border border-blue-200 text-blue-600 text-[11px] font-medium hover:bg-blue-50 transition-colors cursor-pointer whitespace-nowrap" title="先复制一份再打开，不修改原文档">
+                       复制打开
+                   </button>
+               </div>
+               <div class="absolute top-2 right-2 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity z-20">
+                   <button data-recent-action="print" class="w-6 h-6 rounded-md bg-white border border-slate-200 text-slate-400 hover:text-emerald-500 hover:border-emerald-200 flex items-center justify-center shadow-sm transition-colors cursor-pointer" title="打印">
+                       <i class="ri-printer-line text-xs"></i>
+                   </button>
+                   <button data-recent-action="remove" class="w-6 h-6 rounded-md bg-white border border-slate-200 text-slate-400 hover:text-red-500 hover:border-red-200 flex items-center justify-center shadow-sm transition-colors cursor-pointer" title="从列表移除">
+                       <i class="ri-delete-bin-line text-xs"></i>
+                   </button>
                </div>
              `;
         } else {
-          div.className = "group relative bg-white border border-slate-200 rounded-xl overflow-hidden hover:border-blue-400 hover:shadow-lg cursor-pointer transition-all flex flex-col aspect-square";
+          div.className = "group relative bg-white border border-slate-200 rounded-xl overflow-hidden hover:border-blue-400 hover:shadow-lg cursor-pointer transition-all flex flex-col h-[210px]";
           div.innerHTML = `
-               <span id="${sizeId}" class="absolute top-2.5 left-2.5 z-20 px-2 py-0.5 rounded-md bg-slate-900/70 text-white text-[11px] font-semibold tracking-wide shadow-sm${sizeLabel ? "" : " hidden"}">${sizeLabel}</span>
-               <div class="flex-1 w-1/2 mx-auto bg-white flex items-center justify-center relative overflow-hidden">
+               <span id="${sizeId}" class="absolute top-2 left-2 z-20 px-1.5 py-0.5 rounded-md bg-slate-900/70 text-white text-[10px] font-semibold tracking-wide shadow-sm${sizeLabel ? "" : " hidden"}">${sizeLabel}</span>
+               <div class="flex-1 w-full bg-white flex items-center justify-center relative overflow-hidden">
                    <img id="${previewId}" src="" class="w-full h-full object-contain hidden" />
                    <i id="icon-${item.id}" class="ri-image-2-line text-slate-300 text-3xl absolute"></i>
                </div>
-               <div class="border-t border-slate-100 bg-white px-4 py-2.5 shrink-0 relative z-10">
-                   <div class="flex items-center justify-between gap-2">
-                       <span class="text-[11px] text-slate-400">${timeStr}</span>
+               <div class="border-t border-slate-100 bg-white px-2 py-2 shrink-0 relative z-10">
+                   <div class="flex items-center justify-between gap-1 mb-1.5">
+                       <span class="text-[10px] text-slate-400 truncate">${timeStr}</span>
+                       <div class="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
+                           <button data-recent-action="print" class="w-5 h-5 rounded-md bg-white border border-slate-200 text-slate-400 hover:text-emerald-500 hover:border-emerald-200 flex items-center justify-center shadow-sm transition-colors cursor-pointer" title="打印">
+                               <i class="ri-printer-line text-[10px]"></i>
+                           </button>
+                           <button data-recent-action="remove" class="w-5 h-5 rounded-md bg-white border border-slate-200 text-slate-400 hover:text-red-500 hover:border-red-200 flex items-center justify-center shadow-sm transition-colors cursor-pointer" title="从列表移除">
+                               <i class="ri-delete-bin-line text-[10px]"></i>
+                           </button>
+                       </div>
                    </div>
-                   <div class="flex items-center gap-1.5 mt-2">
-                       <button data-recent-action="open" class="px-2.5 py-1 rounded-md bg-blue-600 text-white text-[11px] font-medium hover:bg-blue-700 transition-colors cursor-pointer shadow-sm" title="在原文档上直接修改">
+                   <div class="flex flex-col gap-1">
+                       <button data-recent-action="open" class="w-full px-1.5 py-1 rounded-md bg-blue-600 text-white text-[10px] font-medium hover:bg-blue-700 transition-colors cursor-pointer shadow-sm whitespace-nowrap" title="在原文档上直接修改">
                            打开
                        </button>
-                       <button data-recent-action="copy-open" class="px-2.5 py-1 rounded-md bg-white border border-blue-200 text-blue-600 text-[11px] font-medium hover:bg-blue-50 transition-colors cursor-pointer" title="先复制一份再打开，不修改原文档">
+                       <button data-recent-action="copy-open" class="w-full px-1.5 py-1 rounded-md bg-white border border-blue-200 text-blue-600 text-[10px] font-medium hover:bg-blue-50 transition-colors cursor-pointer whitespace-nowrap" title="先复制一份再打开，不修改原文档">
                            复制打开
                        </button>
                    </div>
-               </div>
-               <div class="absolute top-2 right-2 flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-all z-20">
-                   <button data-recent-action="print" class="w-7 h-7 rounded-md bg-white border border-slate-200 text-slate-400 hover:text-emerald-500 hover:border-emerald-200 flex items-center justify-center shadow-sm transition-colors cursor-pointer" title="打印">
-                       <i class="ri-printer-line text-xs"></i>
-                   </button>
-                   <button data-recent-action="remove" class="w-7 h-7 rounded-md bg-white border border-slate-200 text-slate-400 hover:text-red-500 hover:border-red-200 flex items-center justify-center shadow-sm transition-colors cursor-pointer" title="从列表移除">
-                       <i class="ri-delete-bin-line text-xs"></i>
-                   </button>
                </div>
              `;
         }
