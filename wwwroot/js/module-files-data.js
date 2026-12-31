@@ -1455,34 +1455,55 @@ export const filesDataModule = {
       const fmt = (v) => String(Math.round(v * 10) / 10);
       return `${fmt(item.widthMm)} × ${fmt(item.heightMm)} mm`;
     },
-    // 旧的最近记录未保存尺寸，按需读取原文件补齐并写回 localStorage
+    _sizeFromName: function (name) {
+      const m = String(name || "").match(/(\d+(?:\.\d+)?)\s*[x×*]\s*(\d+(?:\.\d+)?)/i);
+      if (!m) return null;
+      const w = parseFloat(m[1]), h = parseFloat(m[2]);
+      if (!Number.isFinite(w) || !Number.isFinite(h) || w < 1 || h < 1 || w > 2000 || h > 2000) return null;
+      return { widthMm: w, heightMm: h };
+    },
+    _saveSizeToRecent: function (item, widthMm, heightMm) {
+      item.widthMm = widthMm;
+      item.heightMm = heightMm;
+      const list = this.get();
+      const target = list.find((i) => i.id === item.id);
+      if (target) {
+        target.widthMm = widthMm;
+        target.heightMm = heightMm;
+        localStorage.setItem(this.STORAGE_KEY, JSON.stringify(list));
+      }
+    },
+    // 旧的最近记录未保存尺寸，按需读取原文件补齐并写回 localStorage；
+    // 文件已不存在时回退从记录名解析（如 40×30-副本.lblt），仍失败则保持空。
     resolveSize: async function (item) {
       if (item && typeof item.widthMm === "number" && typeof item.heightMm === "number") return item;
-      if (!item || !item.path || !editor.nativeFiles.isAvailable()) return null;
-      try {
-        const res = await window.HostBridge.files.read({ path: item.path, encoding: "binary" });
-        if (!res || (!res.data && !res.content)) return null;
-        const bytes = res.data instanceof Uint8Array ? res.data : editor.nativeFiles.base64ToBytes(res.content);
-        let text;
-        if (bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b) {
-          text = await new Response(new Response(bytes).body.pipeThrough(new DecompressionStream("gzip"))).text();
-        } else {
-          text = new TextDecoder().decode(bytes);
-        }
-        const data = JSON.parse(text);
-        if (typeof data.widthMm === "number" && typeof data.heightMm === "number") {
-          item.widthMm = data.widthMm;
-          item.heightMm = data.heightMm;
-          const list = this.get();
-          const target = list.find((i) => i.id === item.id);
-          if (target) {
-            target.widthMm = data.widthMm;
-            target.heightMm = data.heightMm;
-            localStorage.setItem(this.STORAGE_KEY, JSON.stringify(list));
+      if (!item) return null;
+      if (item.path && editor.nativeFiles.isAvailable()) {
+        try {
+          const res = await window.HostBridge.files.read({ path: item.path, encoding: "binary" });
+          if (res && (res.data || res.content)) {
+            const bytes = res.data instanceof Uint8Array ? res.data : editor.nativeFiles.base64ToBytes(res.content);
+            let text;
+            if (bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b) {
+              const ds = new DecompressionStream("gzip");
+              const decompressedStream = new Response(bytes).body.pipeThrough(ds);
+              text = await new Response(decompressedStream).text();
+            } else {
+              text = new TextDecoder("utf-8").decode(bytes);
+            }
+            const data = JSON.parse(text);
+            if (typeof data.widthMm === "number" && typeof data.heightMm === "number") {
+              this._saveSizeToRecent(item, data.widthMm, data.heightMm);
+              return item;
+            }
           }
-          return item;
-        }
-      } catch (_) {}
+        } catch (_) {}
+      }
+      const fallback = this._sizeFromName(item.name) || this._sizeFromName(item.path);
+      if (fallback) {
+        this._saveSizeToRecent(item, fallback.widthMm, fallback.heightMm);
+        return item;
+      }
       return null;
     },
     open: async function (id) {
@@ -1865,7 +1886,7 @@ export const filesDataModule = {
                    <i id="icon-${item.id}" class="ri-image-2-line text-slate-300 text-xl absolute"></i>
                </div>
                <div class="flex-1 min-w-0 flex flex-col gap-1">
-                   <span id="${sizeId}" class="text-sm font-semibold text-slate-700 group-hover:text-blue-600 transition-colors">${sizeLabel}</span>
+                   <span id="${sizeId}" class="text-sm font-semibold text-slate-700 group-hover:text-blue-600 transition-colors${sizeLabel ? "" : " hidden"}">${sizeLabel}</span>
                    <span class="text-[11px] text-slate-400">${timeStr}</span>
                </div>
                <div class="flex flex-col items-end justify-between self-stretch shrink-0 gap-1.5">
@@ -1893,7 +1914,7 @@ export const filesDataModule = {
                <div class="flex-1 w-full bg-white flex items-center justify-center relative overflow-hidden">
                    <img id="${previewId}" src="" class="w-full h-full object-contain hidden" />
                    <i id="icon-${item.id}" class="ri-image-2-line text-slate-300 text-4xl absolute"></i>
-                   <span id="${sizeId}" class="absolute top-2.5 left-2.5 z-20 px-2 py-0.5 rounded-md bg-slate-900/70 text-white text-[11px] font-semibold tracking-wide shadow-sm">${sizeLabel}</span>
+                   <span id="${sizeId}" class="absolute top-2.5 left-2.5 z-20 px-2 py-0.5 rounded-md bg-slate-900/70 text-white text-[11px] font-semibold tracking-wide shadow-sm${sizeLabel ? "" : " hidden"}">${sizeLabel}</span>
                </div>
                <div class="border-t border-slate-100 bg-white px-4 py-2.5 shrink-0 relative z-10">
                    <div class="flex items-center justify-between gap-2">
@@ -1939,9 +1960,17 @@ export const filesDataModule = {
 
         if (!sizeLabel) {
           this.resolveSize(item).then(() => {
+            if (renderSeq !== this._renderSeq) return;
             const el = document.getElementById(sizeId);
-            if (el && el.isConnected) el.textContent = this._formatSize(item);
-          });
+            if (!el || !el.isConnected) return;
+            const text = this._formatSize(item);
+            if (text) {
+              el.textContent = text;
+              el.classList.remove("hidden");
+            } else {
+              el.classList.add("hidden");
+            }
+          }).catch(() => {});
         }
 
         this.getPreviewUrl(item.id).then((url) => {
