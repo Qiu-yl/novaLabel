@@ -401,7 +401,9 @@ export function initFabricControls() {
     return dim;
   };
 
-  // PS/AI-style paragraph text frame: all 8 handles resize the text box without distorting glyphs
+  // Paragraph text frame:
+  //   - 4 side handles (ml/mr/mt/mb): resize only the text box, keep fontSize/glyphs untouched
+  //   - 4 corner handles (tl/tr/bl/br): uniformly scale fontSize + text box (no distortion)
   const MIN_TEXTBOX_HEIGHT = 12;
   const cu = fabric.controlsUtils;
 
@@ -658,6 +660,57 @@ export function initFabricControls() {
     }),
   );
 
+  // Corner handles: proportional text scaling (fontSize + box width/height by the same factor).
+  // Never uses non-uniform scaleX/scaleY, so glyphs cannot stretch or squash.
+  const changeTextboxFontSize = cu.wrapWithFireEvent(
+    "resizing",
+    cu.wrapWithFixedAnchor(function (eventData, transform, x, y) {
+      const target = transform.target;
+      // Table cell text is locked to its cell geometry; don't scale it via corner handles.
+      if (target.isTableCellText) return false;
+      const localPoint = cu.getLocalPoint(transform, transform.originX, transform.originY, x, y);
+      const effSw = hasVisibleStroke(target) ? target.strokeWidth : 0;
+      const scaleX = Math.abs(target.scaleX || 1);
+      const scaleY = Math.abs(target.scaleY || 1);
+      const strokePadX = effSw / (target.strokeUniform ? scaleX : 1);
+      const strokePadY = effSw / (target.strokeUniform ? scaleY : 1);
+      const rawW = getLocalBoxSpan(localPoint.x, transform.originX, transform.originX === "center");
+      const rawH = getLocalBoxSpan(localPoint.y, transform.originY, transform.originY === "center");
+      const minW = Math.max(target.minWidth || 20, target.dynamicMinWidth || 0);
+      const visW = Math.max(minW, (target.width || 0) * scaleX);
+      const visH = Math.max(MIN_TEXTBOX_HEIGHT, (target.height || 0) * scaleY);
+      const ratioX = Math.max(0.01, (rawW - strokePadX) / visW);
+      const ratioY = Math.max(0.01, (rawH - strokePadY) / visH);
+      // Follow the dominant axis so the scaled box always covers the pointer, uniformly.
+      const factor = Math.max(ratioX, ratioY);
+      const baseFont = Math.max(4, (target.fontSize || 14) * scaleY);
+      const nextFont = Math.max(4, Math.min(400, Math.round(baseFont * factor * 10) / 10));
+      const actualFactor = nextFont / baseFont;
+      const nextW = Math.max(minW, Math.round((visW * actualFactor - strokePadX) * 10) / 10);
+      const nextH = Math.max(MIN_TEXTBOX_HEIGHT, Math.round((visH * actualFactor - strokePadY) * 10) / 10);
+      const oldW = target.width;
+      const oldH = target.height;
+      const oldFont = target.fontSize;
+      const scaleChanged = Math.abs(scaleX - 1) > 1e-4 || Math.abs(scaleY - 1) > 1e-4;
+      target.set({
+        scaleX: 1,
+        scaleY: 1,
+        fontSize: nextFont,
+        width: nextW,
+        boxHeight: nextH,
+      });
+      target.setCoords();
+      const fsEl = document.getElementById("prop-font-size");
+      if (fsEl && document.activeElement !== fsEl) fsEl.value = nextFont;
+      return (
+        Math.abs(oldW - target.width) > 1e-4 ||
+        Math.abs(oldH - target.height) > 1e-4 ||
+        Math.abs(oldFont - target.fontSize) > 1e-4 ||
+        scaleChanged
+      );
+    }),
+  );
+
   const tbControls = (fabric.Textbox.prototype.controls = {
     ml: new fabric.Control({
       x: -0.5,
@@ -690,28 +743,28 @@ export function initFabricControls() {
     tl: new fabric.Control({
       x: -0.5,
       y: -0.5,
-      actionHandler: changeTextboxSize,
+      actionHandler: changeTextboxFontSize,
       cursorStyleHandler: cu.scaleCursorStyleHandler,
       actionName: "resizing",
     }),
     tr: new fabric.Control({
       x: 0.5,
       y: -0.5,
-      actionHandler: changeTextboxSize,
+      actionHandler: changeTextboxFontSize,
       cursorStyleHandler: cu.scaleCursorStyleHandler,
       actionName: "resizing",
     }),
     bl: new fabric.Control({
       x: -0.5,
       y: 0.5,
-      actionHandler: changeTextboxSize,
+      actionHandler: changeTextboxFontSize,
       cursorStyleHandler: cu.scaleCursorStyleHandler,
       actionName: "resizing",
     }),
     br: new fabric.Control({
       x: 0.5,
       y: 0.5,
-      actionHandler: changeTextboxSize,
+      actionHandler: changeTextboxFontSize,
       cursorStyleHandler: cu.scaleCursorStyleHandler,
       actionName: "resizing",
     }),
